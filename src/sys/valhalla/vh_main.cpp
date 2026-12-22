@@ -1,0 +1,497 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// openETQW as a Valhalla ROM: entry points, clock, printing and quitting (vh_public.h).
+
+#include "../../framework/precompiled.h"
+#pragma hdrstop
+
+#include <string>
+#include <time.h>
+#include <vector>
+
+#include <valhalla.h>
+
+#include "sys_local.h"
+#include "vh_public.h"
+
+extern "C" void __wasm_call_ctors( void );
+
+vhPhase_t vh_phase = VH_PHASE_INIT;
+
+void Sys_VPrintf( const char* msg, va_list arg );
+
+/*
+===============================================================================
+
+	Clock
+
+WASI's clocks stand still within a call and move one tick between calls. The engine
+waits for time in places (Sys_Sleep in a loop until a millisecond passes), which would
+never end, so time here is the host's plus what this call has slept, plus a little for
+each reading; the next call starts from whichever is later.
+
+===============================================================================
+*/
+
+namespace {
+
+uint64_t clockNs = 1000000;		// what Sys_Milliseconds and the rest report
+uint64_t hostBaseNs = 0;
+bool hostBaseSet = false;
+
+void SetHostTime( uint64_t hostNs ) {
+	if ( !hostBaseSet ) {
+		hostBaseSet = true;
+		hostBaseNs = hostNs - clockNs;
+	}
+	const uint64_t now = hostNs - hostBaseNs;
+	if ( now > clockNs ) {
+		clockNs = now;
+	}
+}
+
+void SampleHostTime( void ) {
+	uint64_t ns = 0;
+	if ( vh_phase == VH_PHASE_RENDER ) {
+		uint32_t refresh = 0;
+		vh_render_time( &ns, &refresh );
+	} else {
+		struct timespec ts;
+		clock_gettime( CLOCK_MONOTONIC, &ts );
+		ns = static_cast< uint64_t >( ts.tv_sec ) * 1000000000ull + ts.tv_nsec;
+	}
+	SetHostTime( ns );
+}
+
+uint64_t ReadClock( void ) {
+	clockNs += 100;		// so that a loop waiting for time ends
+	return clockNs;
+}
+
+bool quitRequested = false;
+int quitCode = 0;
+char quitReason[ 128 ];
+
+void LeaveIfAsked( void ) {
+	// exit is only allowed in init and update
+	if ( quitRequested && vh_phase != VH_PHASE_RENDER ) {
+		vh_exit( quitCode, quitReason );
+	}
+}
+
+// thrown to leave the engine's frame when it quits inside valhalla_render
+struct vhQuit_t {};
+
+/*
+The command line: the defaults, then /assets/valhalla.txt if the player's data has one
+(one line of "+set name value" and "+command" words, as on the desktop).
+*/
+std::vector< std::string > arguments;
+
+void AddWords( const char* text ) {
+	std::string word;
+	bool quoted = false;
+	bool open = false;
+	for ( const char* c = text; ; c++ ) {
+		if ( *c == '"' ) {
+			quoted = !quoted;
+			open = true;
+			continue;
+		}
+		if ( *c == '\0' || ( !quoted && ( *c == ' ' || *c == '\t' || *c == '\r' || *c == '\n' ) ) ) {
+			if ( open || !word.empty() ) {
+				arguments.push_back( word );
+			}
+			word.clear();
+			open = false;
+			if ( *c == '\0' ) {
+				break;
+			}
+			continue;
+		}
+		word += *c;
+	}
+}
+
+void BuildCommandLine( void ) {
+	AddWords( "+set fs_basepath " VH_ROOT_DATA " +set fs_cdpath " VH_ROOT_ENGINE " +set fs_savepath " VH_ROOT_SAVE );
+	FILE* f = fopen( VH_ROOT_DATA "/valhalla.txt", "rb" );
+	if ( f != NULL ) {
+		char text[ 4096 ];
+		const size_t length = fread( text, 1, sizeof( text ) - 1, f );
+		text[ length ] = '\0';
+		fclose( f );
+		AddWords( text );
+	}
+}
+
+void RunFrame( void ) {
+	try {
+		common->Frame();
+	} catch ( const vhQuit_t& ) {
+	}
+}
+
+} // namespace
+
+/*
+===============================================================================
+
+	Entry points
+
+The dedicated server runs in valhalla_update. The client runs its whole frame, game
+tics included, in valhalla_render: only there may a ROM draw, and the engine's own
+timing decides which frames run a tic (com_unlockFPS), so nothing is lost at any
+refresh rate. The ROM is not a rollback ROM, so render may change state.
+
+===============================================================================
+*/
+
+extern "C" VH_EXPORT( valhalla_init ) void valhalla_init( void ) {
+	vh_phase = VH_PHASE_INIT;
+	SampleHostTime();
+	BuildCommandLine();
+	static std::vector< const char* > argv;
+	for ( size_t i = 0; i < arguments.size(); i++ ) {
+		argv.push_back( arguments[ i ].c_str() );
+	}
+	try {
+		common->Init( static_cast< int >( argv.size() ), argv.data(), NULL );
+	} catch ( const vhQuit_t& ) {
+	}
+	LeaveIfAsked();
+}
+
+extern "C" VH_EXPORT( valhalla_update ) void valhalla_update( void ) {
+	vh_phase = VH_PHASE_UPDATE;
+	LeaveIfAsked();
+	SampleHostTime();
+#if defined( ID_DEDICATED )
+	RunFrame();
+	LeaveIfAsked();
+#else
+	VH_SampleInput();
+#endif
+}
+
+extern "C" VH_EXPORT( valhalla_render ) void valhalla_render( void ) {
+	vh_phase = VH_PHASE_RENDER;
+	if ( quitRequested ) {
+		return;
+	}
+#if defined( ID_DEDICATED )
+	// a server on its own has no picture: a black frame, so the host has one to show
+	static uint32_t black[ 64 * 36 ];
+	for ( int i = 0; i < 64 * 36; i++ ) {
+		black[ i ] = 0xff000000u;
+	}
+	vh_fb_present( black, 64, 36 );
+#else
+	SampleHostTime();
+	RunFrame();
+	VH_SoundFrame();
+#endif
+}
+
+/*
+===============================================================================
+
+	Quitting and errors
+
+===============================================================================
+*/
+
+static void VH_Quit( int code, const char* reason ) {
+	quitRequested = true;
+	quitCode = code;
+	idStr::Copynz( quitReason, reason, sizeof( quitReason ) );
+	LeaveIfAsked();
+	throw vhQuit_t();	// out of the engine's frame; the next update leaves
+}
+
+void Sys_Quit( void ) {
+	VH_Quit( 0, "" );
+}
+
+void Sys_Relaunch( const std::vector< std::string >& ) {
+	// a ROM can't start itself again; the player starts the game from the library
+}
+
+void Sys_Printf( const char* msg, ... ) {
+	va_list argptr;
+	if ( msg == NULL ) {
+		return;
+	}
+	va_start( argptr, msg );
+	Sys_VPrintf( msg, argptr );
+	va_end( argptr );
+}
+
+void Sys_VPrintf( const char* msg, va_list arg ) {
+	char text[ 4096 ];
+	if ( msg == NULL ) {
+		return;
+	}
+	idStr::vsnPrintf( text, sizeof( text ) - 1, msg, arg );
+	text[ sizeof( text ) - 1 ] = '\0';
+	fputs( text, stdout );
+}
+
+void Sys_DebugPrintf( const char* fmt, ... ) {
+	va_list argptr;
+	if ( fmt == NULL ) {
+		return;
+	}
+	va_start( argptr, fmt );
+	Sys_VPrintf( fmt, argptr );
+	va_end( argptr );
+}
+
+void Sys_DebugVPrintf( const char* fmt, va_list arg ) {
+	Sys_VPrintf( fmt, arg );
+}
+
+void Sys_Error( const char* error, ... ) {
+	char text[ 4096 ];
+	va_list argptr;
+	va_start( argptr, error );
+	idStr::vsnPrintf( text, sizeof( text ) - 1, error != NULL ? error : "unknown error", argptr );
+	va_end( argptr );
+	text[ sizeof( text ) - 1 ] = '\0';
+	fprintf( stderr, "Sys_Error: %s\n", text );
+	fflush( NULL );
+	VH_Quit( 1, text );
+}
+
+void Sys_SetFatalError( const char* error ) {
+	if ( error != NULL && error[ 0 ] != '\0' ) {
+		fprintf( stderr, "fatal error: %s\n", error );
+	}
+}
+
+/*
+===============================================================================
+
+	Time
+
+===============================================================================
+*/
+
+int Sys_Milliseconds( void ) {
+	return static_cast< int >( ReadClock() / 1000000ull );
+}
+
+void Sys_Sleep( int msec ) {
+	clockNs += static_cast< uint64_t >( Max( msec, 1 ) ) * 1000000ull;
+}
+
+time_t Sys_RealTime( sysTime_t* sysTime ) {
+	vh_wallclock_t wall;
+	vh_wallclock( &wall );
+	const time_t now = static_cast< time_t >( wall.unix_ms / 1000 );
+	if ( sysTime != NULL ) {
+		const time_t shown = now + ( ( wall.flags & VH_CLOCK_OFFSET ) != 0 ? wall.utc_offset_min * 60 : 0 );
+		struct tm t;
+		gmtime_r( &shown, &t );
+		sysTime->tm_sec = t.tm_sec;
+		sysTime->tm_min = t.tm_min;
+		sysTime->tm_hour = t.tm_hour;
+		sysTime->tm_mday = t.tm_mday;
+		sysTime->tm_mon = t.tm_mon;
+		sysTime->tm_year = t.tm_year;
+		sysTime->tm_wday = t.tm_wday;
+		sysTime->tm_yday = t.tm_yday;
+		sysTime->tm_isdst = 0;
+	}
+	return now;
+}
+
+double Sys_GetClockTicks( void ) {
+	return static_cast< double >( ReadClock() );
+}
+
+double Sys_GetClockTicksNoFlush( void ) {
+	return Sys_GetClockTicks();
+}
+
+double Sys_ClockTicksPerSecond( void ) {
+	return 1000000000.0;
+}
+
+/*
+===============================================================================
+
+	System information
+
+===============================================================================
+*/
+
+void Sys_CPUInfo( cpuInfo_t& info ) {
+	info.logicalNum = 1;
+	info.physicalNum = 1;
+	info.hyperThreadedStatus = HT_DISABLED;
+}
+
+cpuid_t Sys_GetProcessorId( void ) {
+	return static_cast< cpuid_t >( 0 );
+}
+
+const char* Sys_GetProcessorString( void ) {
+	return "Valhalla (WebAssembly)";
+}
+
+const char* Sys_FPU_GetState( void ) {
+	return "OK";
+}
+
+bool Sys_FPU_StackIsEmpty( void ) {
+	return true;
+}
+
+void Sys_FPU_SetFTZ( bool ) {
+}
+
+void Sys_FPU_SetDAZ( bool ) {
+}
+
+void Sys_FPU_EnableExceptions( int ) {
+}
+
+const char* Sys_GetEnv( const char* name ) {
+	return name != NULL ? getenv( name ) : NULL;
+}
+
+void Sys_GetCurrentMemoryStatus( sysMemoryStats_t& stats ) {
+	memset( &stats, 0, sizeof( stats ) );
+	stats.totalPhysical = 4096;		// a ROM's address space; the manifest caps it lower
+	stats.availPhysical = stats.totalPhysical - static_cast< int >( __builtin_wasm_memory_size( 0 ) / 16 );
+}
+
+void Sys_GetExeLaunchMemoryStatus( sysMemoryStats_t& stats ) {
+	Sys_GetCurrentMemoryStatus( stats );
+}
+
+void Sys_GetProcessMemoryStatus( sysProcessMemoryStats_t& stats ) {
+	memset( &stats, 0, sizeof( stats ) );
+	Sys_GetCurrentMemoryStatus( stats.globalStats );
+}
+
+/*
+===============================================================================
+
+	Threads
+
+There are none (docs: idLib's SysThread_wasi.cpp); the critical sections and events of
+the engine's own thread layer have nobody to guard against.
+
+===============================================================================
+*/
+
+xthreadInfo* g_threads[ 16 ];
+int g_thread_count = 0;
+
+void Sys_CreateThread( xthread_t, void*, threadPriority_e, xthreadInfo& info, const char* name, xthreadInfo*[], int* ) {
+	info.threadHandle = 0;
+	info.threadId = 0;
+	info.name = name;
+}
+
+void Sys_DestroyThread( xthreadInfo& info ) {
+	info.threadHandle = 0;
+}
+
+void Sys_RequestThreadStop( xthreadInfo& ) {
+}
+
+bool Sys_IsThreadStopRequested( const xthreadInfo& ) {
+	return true;
+}
+
+bool Sys_IsCurrentThreadStopRequested( void ) {
+	return false;
+}
+
+const char* Sys_GetThreadName( int* index ) {
+	if ( index != NULL ) {
+		*index = -1;
+	}
+	return "main";
+}
+
+void Sys_EnterCriticalSection( int ) {
+}
+
+void Sys_LeaveCriticalSection( int ) {
+}
+
+void Sys_WaitForEvent( int ) {
+}
+
+void Sys_TriggerEvent( int ) {
+}
+
+/*
+===============================================================================
+
+	Everything else
+
+===============================================================================
+*/
+
+void Sys_Init( void ) {
+}
+
+void Sys_Shutdown( void ) {
+}
+
+void Sys_InitInput( void ) {
+}
+
+void Sys_ShutdownInput( void ) {
+}
+
+void Sys_PumpEvents( void ) {
+	Sys_GenerateEvents();
+}
+
+void Sys_GenerateEvents( void ) {
+#if !defined( ID_DEDICATED )
+	VH_QueueInputEvents();
+#endif
+}
+
+void Sys_ShowWindow( bool ) {
+}
+
+bool Sys_IsWindowVisible( void ) {
+	return true;
+}
+
+void Sys_ShowConsole( int, bool ) {
+}
+
+void Sys_ShowSplashScreen( bool ) {
+}
+
+void Sys_SetConsoleName( const char* ) {
+}
+
+wchar_t* Sys_GetClipboardData( void ) {
+	return NULL;
+}
+
+int Sys_MessageBox( const char* title, const char* buffer, messageBoxType_t ) {
+	Sys_Printf( "%s: %s\n", title, buffer );
+	return 0;
+}
+
+sdLogitechLCDSystem* Sys_GetLogitechLCDSystem( void ) {
+	return NULL;
+}
+
+void Posix_ShutdownConsole( void ) {
+}
+
+bool Sys_StdinIsPipe( void ) {
+	return false;
+}

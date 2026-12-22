@@ -9,7 +9,9 @@
 #pragma hdrstop
 
 #if !defined( _WIN32 )
+#if !defined( __wasi__ )
 #include <execinfo.h>	// backtrace() in FatalError
+#endif
 #include <unistd.h>
 #endif
 #if defined( __APPLE__ )
@@ -717,7 +719,7 @@ void idCommonLocal::FatalError( const char* fmt, ... ) {
 		va_end( args );
 	}
 	Printf( "********************\nFATAL ERROR: %s\n********************\n", errorMessage );
-#if !defined( _WIN32 )
+#if !defined( _WIN32 ) && !defined( __wasi__ )
 	void *callstack[ 64 ];
 	int frames = backtrace( callstack, 64 );
 	backtrace_symbols_fd( callstack, frames, STDERR_FILENO );

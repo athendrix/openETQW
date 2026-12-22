@@ -262,6 +262,21 @@ SDL3_PLATFORM_SOURCES = (
     "src/sys/sdl/sdl_sound.cpp",
 )
 
+# A Valhalla ROM (valhalla/README.md): one WebAssembly module, the platform layer on
+# Valhalla's guest ABI. No SDL, no Vulkan, no sockets, no threads.
+PLATFORM_VALHALLA_SOURCES = (
+    "src/sys/sys_local.cpp",
+    "src/sys/valhalla/vh_main.cpp",
+    "src/sys/valhalla/vh_files.cpp",
+    "src/sys/valhalla/vh_net.cpp",
+)
+
+VALHALLA_CLIENT_SOURCES = (
+    "src/sys/valhalla/vh_glimp.cpp",
+    "src/sys/valhalla/vh_input.cpp",
+    "src/sys/valhalla/vh_sound.cpp",
+)
+
 DEDICATED_STUB_SOURCES = (
     "src/sys/stub/headless_stubs.cpp",
 )
@@ -269,7 +284,7 @@ DEDICATED_STUB_SOURCES = (
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Emit Meson static source lists for openETQW")
-    parser.add_argument("--host-system", choices=("windows", "linux", "darwin"), default="darwin")
+    parser.add_argument("--host-system", choices=("windows", "linux", "darwin", "valhalla"), default="darwin")
     parser.add_argument("--platform-backend", choices=("sdl3", "native"), default="sdl3")
     parser.add_argument("--target-kind", choices=("client", "dedicated"), default="client")
     return parser.parse_args(argv)
@@ -292,7 +307,7 @@ def main(argv: list[str]) -> int:
         sources.extend(CLIENT_RENDERER_SOURCES)
         sources.extend(BSE_PARTICLE_SOURCES)
         sources.extend(IMGUI_SOURCES)
-        if args.platform_backend == "sdl3":
+        if args.platform_backend == "sdl3" and args.host_system != "valhalla":
             sources.extend(SDL3_PLATFORM_SOURCES)
     elif args.target_kind == "dedicated":
         sources.append("src/decllib/DeclRenderProgram_headless.cpp")
@@ -309,6 +324,14 @@ def main(argv: list[str]) -> int:
                 sources.extend(DARWIN_CLIENT_SOURCES)
     elif args.host_system == "windows":
         sources.extend(PLATFORM_WIN32_SOURCES)
+    elif args.host_system == "valhalla":
+        sources.extend(PLATFORM_VALHALLA_SOURCES)
+        if args.target_kind == "client":
+            sources.extend(VALHALLA_CLIENT_SOURCES)
+
+    # a ROM has no sockets, so no DHT (vh_net.cpp answers for it)
+    if args.host_system == "valhalla":
+        sources = [s for s in sources if s not in ("src/sdnet/Dht.cpp", "src/sdnet/DhtLibrary.c")]
 
     # Deduplicate and print
     seen = set()

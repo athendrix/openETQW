@@ -1,0 +1,22 @@
+# The engine and game without a picture, for testing the port on machines without a GPU.
+[rom]
+id = "org.openetqw.headless"
+name = "openETQW (headless)"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+abi = "0.1"
+
+[requirements]
+memory_max_mb = 4096
+graphics = "fb2d"
+tick_hz = 60
+
+[display]
+logical_size = [64, 36]
+
+[features]
+rollback = false
+savestates = false
+
+[saves]
+max_mb = 256

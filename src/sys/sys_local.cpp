@@ -350,7 +350,7 @@ void idSysLocal::DLL_GetFileName( const char *baseName, char *dllName, int maxLe
 #endif
 #ifdef _WIN32
 	idStr::snPrintf( dllName, maxLength, "%s%s.dll", baseName, SYS_ARCH_SUFFIX );
-#elif defined( __linux__ )
+#elif defined( __linux__ ) || defined( __wasi__ )
 	idStr::snPrintf( dllName, maxLength, "%s%s.so", baseName, SYS_ARCH_SUFFIX );
 #elif defined( MACOS_X )
 	idStr::snPrintf( dllName, maxLength, "%s%s.dylib", baseName, SYS_ARCH_SUFFIX );
