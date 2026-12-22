@@ -6,6 +6,7 @@
 #   VALHALLA_SDK_C      Valhalla's guest/sdk-c
 #   ZLIB_SOURCE         zlib's source tree
 #   GL_HEADERS          a folder with GL/gl.h and KHR/khrplatform.h (constants only)
+#   VULKAN_HEADERS      a folder with vulkan/vulkan.h and vk_video (types only)
 cmake_minimum_required( VERSION 3.20 )
 project( openETQW-valhalla LANGUAGES C CXX )
 
@@ -15,7 +16,7 @@ set( CMAKE_C_STANDARD 11 )
 get_filename_component( ENGINE "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE )
 find_package( Python3 REQUIRED COMPONENTS Interpreter )
 
-foreach( var OPENETQW_GAME_REPO VALHALLA_SDK_C ZLIB_SOURCE GL_HEADERS )
+foreach( var OPENETQW_GAME_REPO VALHALLA_SDK_C ZLIB_SOURCE GL_HEADERS VULKAN_HEADERS )
 	if( NOT ${var} )
 		message( FATAL_ERROR "${var} is not set (use valhalla/build.sh)" )
 	endif()
@@ -123,6 +124,13 @@ endfunction()
 openetqw_engine( engine_ded dedicated )
 target_compile_definitions( engine_ded PRIVATE ID_DEDICATED )
 
+openetqw_engine( engine_client client )
+# the renderer's Vulkan and SDL are ours (src/sys/valhalla); handles must be pointers
+target_include_directories( engine_client BEFORE PRIVATE ${ENGINE}/src/sys/valhalla/compat )
+target_include_directories( engine_client SYSTEM PRIVATE ${VULKAN_HEADERS} )
+target_compile_definitions( engine_client PRIVATE USE_SDL3 VK_ENABLE_BETA_EXTENSIONS
+	VK_USE_64_BIT_PTR_DEFINES=1 IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS )
+
 # --- the game's symbols, renamed so that only GetGameAPI meets the engine ---
 # The C++ runtime's own names and libc++'s stay shared, and so does the type information
 # of idException, which the engine throws through the game's frames.
@@ -151,3 +159,7 @@ function( openetqw_rom target engine )
 endfunction()
 
 openetqw_rom( openetqw_ded engine_ded )
+
+add_library( valhalla_webgpu STATIC ${VALHALLA_SDK_C}/valhalla_webgpu.c )
+target_include_directories( valhalla_webgpu PRIVATE ${VALHALLA_SDK_C} )
+openetqw_rom( openetqw_client engine_client oggvorbis theora valhalla_webgpu )

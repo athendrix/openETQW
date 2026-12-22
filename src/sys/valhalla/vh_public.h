@@ -17,7 +17,9 @@ vh_main.cpp   entry points, clock, printing, quitting, system information
 vh_files.cpp  folders and file lists, and the statically linked game module
 vh_net.cpp    idPort: no sockets (see the file)
 vh_glimp.cpp  the "window": Valhalla's display
-vh_input.cpp  keyboard, mouse and gamepad
+vh_sdl.cpp    keyboard, mouse and gamepad, as the SDL names the engine's input code uses
+vh_vulkan.cpp the Vulkan the renderer uses, on Valhalla's WebGPU
+vh_rendertest.cpp  a test scene that needs no retail data
 vh_sound.cpp  the mixer's output
 */
 
@@ -33,9 +35,20 @@ enum vhPhase_t {
 };
 extern vhPhase_t vh_phase;
 
-// vh_input.cpp: this tick's devices as engine events, sent to the engine's next pump
+// the manifest's display.logical_size: the pointer's units and the size of the first frame
+#define VH_LOGICAL_WIDTH	1280
+#define VH_LOGICAL_HEIGHT	720
+
+// vh_sdl.cpp: this update's devices, as events for the engine's next frame
 void	VH_SampleInput( void );
-void	VH_QueueInputEvents( void );
+void	VH_SetFrameSize( int width, int height );
+// vh_glimp.cpp: the game window, NULL before the renderer opens it
+struct SDL_Window;
+SDL_Window* VH_Window( void );
+// vh_rendertest.cpp: a scene to draw when the game can't start, if asked for
+bool	VH_RenderTestWanted( void );
+void	VH_RenderTestFrame( void );
+
 // vh_sound.cpp: mixes as much sound as the host will take
 void	VH_SoundFrame( void );
 

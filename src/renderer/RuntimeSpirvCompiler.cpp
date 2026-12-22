@@ -6,6 +6,54 @@
 #include "RuntimeSpirvCompiler.h"
 #include "../idlib/hashing/MD5.h"
 
+#if defined( __wasi__ )
+
+// A Valhalla ROM can't run a compiler: its shaders are compiled when it is built
+// (valhalla/build_shaders.py) and read here as vkprogs/<name>.spv.
+
+sdSpirvCompilerConfig::sdSpirvCompilerConfig() : timeoutMilliseconds( 0 ), validate( false ) {
+}
+
+sdSpirvCompileRequest::sdSpirvCompileRequest() : sourceName( NULL ), source( NULL ), sourceLength( 0 ),
+	stage( SPIRV_SHADER_STAGE_VERTEX ), cacheSalt( NULL ), forceRecompile( false ) {
+}
+
+sdSpirvCompileResult::sdSpirvCompileResult() : cacheHit( false ), elapsedMilliseconds( 0 ) {
+}
+
+void sdSpirvCompileResult::Clear() {
+	words.Clear();
+	diagnostics.Clear();
+	cachePath.Clear();
+	cacheHit = false;
+	elapsedMilliseconds = 0;
+}
+
+bool R_CompileVulkanGLSL( const char* sourceName, const char*, int, sdSpirvShaderStage, const char*, bool,
+	sdSpirvCompileResult& result ) {
+	result.Clear();
+	const idStr path = va( "%s.spv", sourceName );
+	void* data = NULL;
+	const int length = fileSystem->ReadFile( path, &data );
+	if ( length <= 0 || data == NULL || ( length & 3 ) != 0 ) {
+		if ( data != NULL ) {
+			fileSystem->FreeFile( data );
+		}
+		result.diagnostics = va( "%s is missing or damaged", path.c_str() );
+		return false;
+	}
+	result.words.SetNum( length / 4 );
+	memcpy( result.words.Begin(), data, length );
+	fileSystem->FreeFile( data );
+	result.cacheHit = true;
+	return true;
+}
+
+void R_InitRuntimeSpirvCompiler() {
+}
+
+#else
+
 #if defined( _WIN32 )
 #include <windows.h>
 typedef DWORD ProcessExitCode_t;
@@ -1009,3 +1057,5 @@ void R_InitRuntimeSpirvCompiler() {
 		common->Printf( "runtime SPIR-V compiler unavailable: %s\n", reason.c_str() );
 	}
 }
+
+#endif /* !__wasi__ */

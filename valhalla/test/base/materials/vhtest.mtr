@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// vh_rendertest.cpp's materials; valhalla/test_render.sh makes the images
+
+material textures/vhtest/floor
+{
+	diffusemap	textures/vhtest/checker.tga
+	bumpmap		_flat
+}
+
+material textures/vhtest/box
+{
+	diffusemap	textures/vhtest/box.tga
+	bumpmap		_flat
+}
+
+material lights/vhtest
+{
+	lightFalloffImage	textures/vhtest/falloff.tga
+	{
+		map		textures/vhtest/light.tga
+		colored
+	}
+}
+
+material _white
+{
+	{
+		blend	blend
+		vertexColor
+		map		_white
+	}
+}

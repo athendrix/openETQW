@@ -110,6 +110,9 @@ sdRendererJobSystem::~sdRendererJobSystem() {
 
 void sdRendererJobSystem::Init() {
 	if ( impl != NULL ) return;
+#if defined( __wasi__ )
+	return;		// a Valhalla ROM has one thread: ParallelFor does the work itself
+#endif
 	impl = new impl_t;
 	const int requestedWorkers = r_renderJobWorkers.GetInteger();
 	const int workerCount = requestedWorkers > 0 ?

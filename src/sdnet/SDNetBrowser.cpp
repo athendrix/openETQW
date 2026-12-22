@@ -204,7 +204,9 @@ public:
 		std::lock_guard< std::mutex > lock( mutex );
 		if ( !started ) {
 			stop = false;
+#if !defined( __wasi__ )
 			worker = std::thread( &sdPowSolver::Run, this );
+#endif
 			started = true;
 		}
 		job_t job;
@@ -227,6 +229,20 @@ public:
 	}
 
 	bool TakeResult( int& id, uint64_t& work ) {
+#if defined( __wasi__ )
+		// a Valhalla ROM has no threads: a little of the work each time the menu asks
+		if ( !jobs.empty() ) {
+			if ( partJob != jobs.front().id ) {
+				partJob = jobs.front().id;
+				partWork = 0;
+			}
+			if ( SQ_SolveWork( jobs.front().cookie, jobs.front().difficulty, partWork, 8192 ) ) {
+				results.push_back( std::make_pair( partJob, partWork ) );
+				jobs.pop_front();
+				partJob = -1;
+			}
+		}
+#endif
 		std::lock_guard< std::mutex > lock( mutex );
 		if ( results.empty() ) {
 			return false;
@@ -247,7 +263,9 @@ public:
 			jobs.clear();
 			wake.notify_one();
 		}
+#if !defined( __wasi__ )
 		worker.join();
+#endif
 		std::lock_guard< std::mutex > lock( mutex );
 		results.clear();
 		started = false;
@@ -290,6 +308,10 @@ private:
 	std::condition_variable					wake;
 	std::deque< job_t >						jobs;
 	std::deque< std::pair< int, uint64_t > >	results;
+#if defined( __wasi__ )
+	int										partJob = -1;
+	uint64_t								partWork = 0;
+#endif
 	std::thread								worker;
 	bool									stop;
 	bool									started;

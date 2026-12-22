@@ -1,0 +1,40 @@
+# openETQW as a Valhalla engine: bind your own copy of Enemy Territory: QUAKE Wars to it
+# (valhalla/README.md). The game's data is never part of this ROM.
+[rom]
+id = "org.openetqw.engine"
+name = "openETQW"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+abi = "0.1"
+description = "Enemy Territory: QUAKE Wars engine. Needs the retail game's files."
+
+[requirements]
+memory_max_mb = 4096
+graphics = "webgpu"
+inputs = ["gamepad", "keyboard", "pointer"]
+tick_hz = 60
+
+[requirements.webgpu]
+memory_mb = 2048
+max_objects = 262144
+
+[display]
+# src/sys/valhalla/vh_public.h repeats this size (VH_LOGICAL_WIDTH, VH_LOGICAL_HEIGHT)
+logical_size = [1280, 720]
+scaling = "adaptive"
+min_size = [640, 360]
+max_size = [3840, 2160]
+
+[features]
+rollback = false
+savestates = false
+
+[saves]
+max_mb = 1024
+
+[engine]
+binder = 1
+id_prefix = "openetqw"
+mount = "assets"
+fold_case = "lower"
+require = ["base/*.pk4"]

@@ -5,6 +5,7 @@
 #include "../../framework/precompiled.h"
 #pragma hdrstop
 
+#include <exception>
 #include <string>
 #include <time.h>
 #include <vector>
@@ -13,6 +14,9 @@
 
 #include "sys_local.h"
 #include "vh_public.h"
+#if !defined( ID_DEDICATED )
+#include "../../renderer/megatexture/megatexturetileloader.h"
+#endif
 
 extern "C" void __wasm_call_ctors( void );
 
@@ -36,15 +40,21 @@ each reading; the next call starts from whichever is later.
 namespace {
 
 uint64_t clockNs = 1000000;		// what Sys_Milliseconds and the rest report
-uint64_t hostBaseNs = 0;
-bool hostBaseSet = false;
 
-void SetHostTime( uint64_t hostNs ) {
-	if ( !hostBaseSet ) {
-		hostBaseSet = true;
-		hostBaseNs = hostNs - clockNs;
+// one of the host's two clocks: WASI's, and in render the picture's; each starts anywhere
+struct hostClock_t {
+	uint64_t	base;
+	bool		started;
+};
+hostClock_t callClock;
+hostClock_t pictureClock;
+
+void SetHostTime( hostClock_t& clock, uint64_t hostNs ) {
+	if ( !clock.started ) {
+		clock.started = true;
+		clock.base = hostNs - clockNs;
 	}
-	const uint64_t now = hostNs - hostBaseNs;
+	const uint64_t now = hostNs - clock.base;
 	if ( now > clockNs ) {
 		clockNs = now;
 	}
@@ -55,12 +65,13 @@ void SampleHostTime( void ) {
 	if ( vh_phase == VH_PHASE_RENDER ) {
 		uint32_t refresh = 0;
 		vh_render_time( &ns, &refresh );
-	} else {
+		SetHostTime( pictureClock, ns );
+	} else if ( !pictureClock.started ) {	// a client's frames follow the picture's clock alone
 		struct timespec ts;
 		clock_gettime( CLOCK_MONOTONIC, &ts );
 		ns = static_cast< uint64_t >( ts.tv_sec ) * 1000000000ull + ts.tv_nsec;
+		SetHostTime( callClock, ns );
 	}
-	SetHostTime( ns );
 }
 
 uint64_t ReadClock( void ) {
@@ -78,6 +89,16 @@ void LeaveIfAsked( void ) {
 		vh_exit( quitCode, quitReason );
 	}
 }
+
+#if !defined( ID_DEDICATED )
+void SampleFrameSize( void ) {
+	uint32_t width = 0, height = 0;
+	vh_display_size( &width, &height );
+	VH_SetFrameSize( width, height );
+}
+#endif
+
+bool renderTest = false;		// drawing vh_rendertest.cpp's scene instead of the game
 
 // thrown to leave the engine's frame when it quits inside valhalla_render
 struct vhQuit_t {};
@@ -125,11 +146,32 @@ void BuildCommandLine( void ) {
 	}
 }
 
-void RunFrame( void ) {
+// one entry point's share of the engine; anything the engine does not handle itself ends the ROM with a message
+template< typename T > void Guarded( T work ) {
+	const char* problem = NULL;
+	char text[ 512 ];
 	try {
-		common->Frame();
+		work();
 	} catch ( const vhQuit_t& ) {
+	} catch ( const idException& e ) {
+		idStr::Copynz( text, e.error, sizeof( text ) );
+		problem = text;
+	} catch ( const std::exception& e ) {
+		idStr::Copynz( text, e.what(), sizeof( text ) );
+		problem = text;
+	} catch ( ... ) {
+		problem = "unknown exception";
 	}
+	if ( problem != NULL ) {
+		try {
+			Sys_Error( "Unhandled: %s", problem );
+		} catch ( const vhQuit_t& ) {
+		}
+	}
+}
+
+void RunFrame( void ) {
+	Guarded( []() { common->Frame(); } );
 }
 
 } // namespace
@@ -151,14 +193,14 @@ extern "C" VH_EXPORT( valhalla_init ) void valhalla_init( void ) {
 	vh_phase = VH_PHASE_INIT;
 	SampleHostTime();
 	BuildCommandLine();
+#if !defined( ID_DEDICATED )
+	SampleFrameSize();
+#endif
 	static std::vector< const char* > argv;
 	for ( size_t i = 0; i < arguments.size(); i++ ) {
 		argv.push_back( arguments[ i ].c_str() );
 	}
-	try {
-		common->Init( static_cast< int >( argv.size() ), argv.data(), NULL );
-	} catch ( const vhQuit_t& ) {
-	}
+	Guarded( []() { common->Init( static_cast< int >( argv.size() ), argv.data(), NULL ); } );
 	LeaveIfAsked();
 }
 
@@ -188,7 +230,13 @@ extern "C" VH_EXPORT( valhalla_render ) void valhalla_render( void ) {
 	vh_fb_present( black, 64, 36 );
 #else
 	SampleHostTime();
+	SampleFrameSize();
+	if ( renderTest ) {
+		Guarded( VH_RenderTestFrame );
+		return;
+	}
 	RunFrame();
+	MegaTexture_RunWorkers( 6 );	// the terrain's tiles, about a millisecond each
 	VH_SoundFrame();
 #endif
 }
@@ -260,6 +308,12 @@ void Sys_Error( const char* error, ... ) {
 	text[ sizeof( text ) - 1 ] = '\0';
 	fprintf( stderr, "Sys_Error: %s\n", text );
 	fflush( NULL );
+#if !defined( ID_DEDICATED )
+	if ( vh_phase == VH_PHASE_INIT && VH_RenderTestWanted() ) {
+		renderTest = true;
+		throw vhQuit_t();
+	}
+#endif
 	VH_Quit( 1, text );
 }
 
@@ -456,7 +510,8 @@ void Sys_PumpEvents( void ) {
 
 void Sys_GenerateEvents( void ) {
 #if !defined( ID_DEDICATED )
-	VH_QueueInputEvents();
+	void Sys_ProcessSDLEvents( void );	// sys/sdl/sdl_events.cpp
+	Sys_ProcessSDLEvents();
 #endif
 }
 

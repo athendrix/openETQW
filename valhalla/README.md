@@ -1,0 +1,78 @@
+# openETQW on Valhalla
+
+This folder builds openETQW, engine and game together, as one WebAssembly module for
+Valhalla, a runtime for WebAssembly game ROMs. The
+result is an *engine* ROM: it holds no game data. You bind your own copy of Enemy
+Territory: QUAKE Wars 1.5 to it and get a `.hall` file for yourself. **Never share that
+file**: it contains the retail game.
+
+## State
+
+| Part | State |
+| --- | --- |
+| Engine and game in one module, start-up, files, saves | works as far as it can without retail data |
+| Renderer on WebGPU: 2D, lit surfaces, stencil shadows | checked by `test_render.sh` |
+| Menus, a map, terrain, effects, sound, input | built, **not yet run with the retail game** |
+| Map loading | Valhalla stops a call after 10 seconds of CPU time; not yet measured |
+| Multiplayer | not possible yet: a ROM has no sockets |
+| Ray tracing, intro movies in Bink, Discord | left out |
+
+## Building
+
+You need:
+- this repository and openETQW-game, on the same branch, in folders next to each other;
+- a Valhalla checkout beside them, and its `valhalla` command;
+- wasi-sdk 33 or newer, unpacked in `/opt/wasi-sdk` or `../deps/`;
+- CMake, Ninja, Python 3, curl, `glslangValidator`, and the OpenGL and Vulkan headers
+  (Debian and Ubuntu: `glslang-tools libgl-dev libvulkan-dev`).
+
+`OPENETQW_GAME_REPO`, `VALHALLA` and `WASI_SDK` name other places.
+
+```bash
+valhalla/build.sh openetqw_client
+```
+
+```bash
+valhalla/pack.sh openetqw.hall
+```
+
+Then bind the game. The folder is the one that holds `base/` with the `.pk4` files, and it
+needs at least one file beside `base/`: Valhalla skips a folder that is alone at the top.
+A `valhalla.txt` there does it. The words in it are added to the command line, for example
+`+set com_showFPS 1`; it may be empty.
+
+```bash
+touch /path/to/etqw/valhalla.txt
+```
+
+```bash
+valhalla bind openetqw.hall /path/to/etqw --name "Enemy Territory: QUAKE Wars" -o etqw.hall
+```
+
+## Testing
+
+`test_render.sh` needs no retail data. It makes a small map and textures, draws them for a
+few frames, and checks the picture (`check_render.py`). A software Vulkan driver is enough.
+
+```bash
+VALHALLA_CLI=/path/to/valhalla valhalla/test_render.sh
+```
+
+**Shadows are an open question.** The test sets `r_vkShadowFlipFaces 1`; without it the
+test box casts no shadow, and native Vulkan draws the same shadowless picture. Whether the
+retail models need it too has to be seen in the game: compare a map with
+`+set r_vkShadowFlipFaces 1` in `valhalla.txt` and without. On the desktop also set
+`r_rayTracing 0`, since ray-traced shadows don't use these volumes.
+
+`openetqw_ded` with `rom-headless/` is the dedicated server's code without a picture, for
+testing start-up.
+
+## How it works
+
+- `src/sys/valhalla/` is the platform layer; `vh_public.h` lists its files.
+- `vh_vulkan.cpp` gives the Vulkan renderer the part of Vulkan it uses, on WebGPU.
+- `build_shaders.py` compiles `base/vkprogs` ahead of time: a ROM can't run the compiler.
+- `isolate_game.py` renames the game module's symbols, so that its idLib and the engine's
+  stay apart as they do in two dynamic libraries.
+- There is one thread. Work that has its own thread on the desktop runs in steps between
+  frames.

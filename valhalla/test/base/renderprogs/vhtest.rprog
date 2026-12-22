@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The bindings and programs vhtest.mtr's materials need; the game's data has its own.
+
+renderBinding map				{ texture { _white } }
+renderBinding diffuseMap		{ texture { diffuse _white } }
+renderBinding bumpMap			{ texture { local _flat } }
+renderBinding specularMap		{ texture { specular _black } }
+renderBinding diffuseColor		{ vector { 1 } }
+renderBinding specularColor		{ vector { 1 } }
+renderBinding diffuseMatrix_s	{ vector { 1 0 0 0 } }
+renderBinding diffuseMatrix_t	{ vector { 0 1 0 0 } }
+renderBinding bumpMatrix_s		{ vector { 1 0 0 0 } }
+renderBinding bumpMatrix_t		{ vector { 0 1 0 0 } }
+renderBinding specularMatrix_s	{ vector { 1 0 0 0 } }
+renderBinding specularMatrix_t	{ vector { 0 1 0 0 } }
+
+renderProgram interaction/basic
+{
+	interaction
+	program vertex arb { OPTION ARB_position_invariant; }
+	program fragment arb { MOV result.color, fragment.color; }
+}

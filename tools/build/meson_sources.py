@@ -272,9 +272,15 @@ PLATFORM_VALHALLA_SOURCES = (
 )
 
 VALHALLA_CLIENT_SOURCES = (
+    # the desktop's input code, on the SDL names in src/sys/valhalla/compat
+    "src/sys/sdl/sdl_events.cpp",
+    "src/sys/sdl/sdl_gamepad.cpp",
+    "src/sys/valhalla/vh_gl.cpp",
     "src/sys/valhalla/vh_glimp.cpp",
-    "src/sys/valhalla/vh_input.cpp",
+    "src/sys/valhalla/vh_rendertest.cpp",
+    "src/sys/valhalla/vh_sdl.cpp",
     "src/sys/valhalla/vh_sound.cpp",
+    "src/sys/valhalla/vh_vulkan.cpp",
 )
 
 DEDICATED_STUB_SOURCES = (

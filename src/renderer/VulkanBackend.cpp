@@ -470,7 +470,7 @@ unsigned int ClampUnsigned( unsigned int value, unsigned int minimum,
 struct sdVulkanPointerHash {
 	template< class type >
 	static int Hash( const idHashIndex& hasher, const type& value ) {
-		const UINT_PTR pointer = reinterpret_cast< UINT_PTR >( value );
+		const uint64_t pointer = reinterpret_cast< UINT_PTR >( value );	// 64 bits also where pointers have 32
 		const unsigned int folded = static_cast< unsigned int >(
 			( pointer >> 4 ) ^ ( pointer >> 20 ) ^ ( pointer >> 36 ) );
 		return hasher.GenerateKey( folded, 0 );
@@ -4743,6 +4743,9 @@ bool CreateSkinnedWorldPipelines( sdVulkanBackendState& state ) {
 			state.worldSkinnedSkyboxAddPipeline );
 }
 
+idCVar r_vkShadowFlipFaces( "r_vkShadowFlipFaces", "0", CVAR_RENDERER | CVAR_BOOL | CVAR_INIT,
+	"count stencil shadow volumes with their front and back faces exchanged, for models whose visible faces are clockwise" );
+
 bool CreateShadowPipelines( sdVulkanBackendState& state ) {
 	const char* shadowVertGlsl =
 		"#version 450\n"
@@ -4896,6 +4899,10 @@ bool CreateShadowPipelines( sdVulkanBackendState& state ) {
 	depthStencilPass.back.writeMask = 0xFF;
 	depthStencilPass.back.reference = 0;
 
+	if ( r_vkShadowFlipFaces.GetBool() ) {
+		idSwap( depthStencilPass.front, depthStencilPass.back );
+	}
+
 	VkGraphicsPipelineCreateInfo pipelineInfo;
 	memset( &pipelineInfo, 0, sizeof( pipelineInfo ) );
 	pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
@@ -4942,6 +4949,9 @@ bool CreateShadowPipelines( sdVulkanBackendState& state ) {
 	depthStencilFail.back.compareMask = 0xFF;
 	depthStencilFail.back.writeMask = 0xFF;
 	depthStencilFail.back.reference = 0;
+	if ( r_vkShadowFlipFaces.GetBool() ) {
+		idSwap( depthStencilFail.front, depthStencilFail.back );
+	}
 
 	pipelineInfo.pDepthStencilState = &depthStencilFail;
 

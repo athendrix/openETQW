@@ -1303,6 +1303,10 @@ void idCommonLocal::Frame() {
 		static uint64_t lastFrameUsec = 0;
 		const uint64_t workEndUsec = MonotonicUsec();
 		const int maxFPS = com_maxFPS.GetInteger();	// com_unlock_maxFPS follows it (idFrameCapAlias)
+#if defined( __wasi__ )
+		(void)maxFPS;	// Valhalla calls once per frame of the display and paces that itself
+		lastFrameUsec = workEndUsec;
+#else
 		if ( com_frameInGame && !frameDrawn ) {
 			// com_unlockFPS 0 and no tick ran, so nothing was drawn: wait for the next tick
 			// instead of pacing through empty frames (which spin a core, all of it at cap 0).
@@ -1353,6 +1357,7 @@ void idCommonLocal::Frame() {
 		} else {
 			lastFrameUsec = 0;
 		}
+#endif
 
 		if ( com_logFrameTiming.GetBool() ) {
 			frameTimingLog.AddFrame( frameStartUsec, workEndUsec, MonotonicUsec(), com_frameTicks, frameDrawn, com_frameUpdateViews, com_frameTickUpdateViews, maxFPS );
@@ -1520,7 +1525,11 @@ void idCommonLocal::LoadGameDLL() {
 
 	char dllPath[ MAX_OSPATH ];
 	dllPath[ 0 ] = '\0';
+#if defined( __wasi__ )
+	idStr::Copynz( dllPath, "game", sizeof( dllPath ) );	// linked in (sys/valhalla/vh_files.cpp)
+#else
 	fileSystem->FindDLL( "game", dllPath, true, true );
+#endif
 	if ( dllPath[ 0 ] == '\0' ) {
 		char defaultDllName[ MAX_OSPATH ];
 		sys->DLL_GetFileName( "game", defaultDllName, sizeof( defaultDllName ) );

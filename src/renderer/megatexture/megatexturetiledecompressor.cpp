@@ -85,6 +85,9 @@ void idMegaTextureTileDecompressor::Shutdown() {
 void idMegaTextureTileDecompressor::StartThread() {
 	if ( thread ) return;
 	terminate = false;
+#if defined( __wasi__ )
+	return;		// MegaTexture_RunWorkers does the work
+#endif
 	thread = new std::thread( [this]() { Run( NULL ); } );
 }
 
@@ -305,76 +308,84 @@ void idMegaTextureTileDecompressor::DeRecompressTile_MMX( idMegaTextureLevel *l,
 void idMegaTextureTileDecompressor::DeRecompressTile_SSE2( idMegaTextureLevel *l, byte *d ) { DeRecompressTile( l, d ); }
 void idMegaTextureTileDecompressor::DeRecompressTile_Xenon( idMegaTextureLevel *l, byte *d ) { DeRecompressTile( l, d ); }
 
+bool idMegaTextureTileDecompressor::RunStep() {
+	idMegaTexture *mega = BeginActiveMegaTextureWork();
+	bool didWork = false;
+	if ( mega ) {
+		idMegaTextureLevel *level = NULL;
+		idMegaTextureTile *tile = NULL;
+		tileData_t *decoded = NULL;
+		int tileX = 0;
+		int tileY = 0;
+		int tileBase = 0;
+		bool decodeTile = false;
+		{
+			std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
+			tile = FindTileToDecode( mega, level );
+			if ( tile && level ) {
+#if defined( __wasi__ )
+				const int limit = 0;	// the caller of MegaTexture_RunWorkers says how many
+#else
+				const int limit = r_megaTilesPerSecond.GetInteger();
+#endif
+				const int now = Sys_Milliseconds();
+				const int interval = limit > 0 && 1000 / limit > 1 ? 1000 / limit : 1;
+				if ( mega->IsForcedUpdate() || limit <= 0 || now - lastProcessedTime >= interval ) {
+					lastProcessedTime = now;
+					decoded = level->GetAvailableTile();
+					if ( decoded ) {
+						tileX = tile->globalX;
+						tileY = tile->globalY;
+						tileBase = level->tileBase;
+						GetCompressedTileData( mega, level, tile );
+						SnapshotCompressedTileData();
+						decodeTile = true;
+					}
+				}
+			}
+		}
+
+		// DCT decode, mip generation, and optional DXT recompression are the
+		// expensive portion. They must not hold the per-frame renderer lock.
+		if ( decodeTile ) {
+			if ( r_megaShowGrid.GetBool() ) {
+				memcpy( decoded->pic, mega->GetGridTileData(), RuntimeTileBytes( mega->GetImageCompressionFormat() ) );
+			} else if ( r_megaShowTileSize.GetBool() ) {
+				byte *scratch = mega->GetTileRecompressionScratch();
+				const byte color[4] = {
+					(byte)( compressedData.size >= 12288 ? 255 : 0 ),
+					(byte)( compressedData.size >= 5120 && compressedData.size < 12288 ? 255 : 0 ),
+					(byte)( compressedData.size < 5120 ? 255 : 0 ), 255 };
+				for ( int i = 0; i < 128 * 128; ++i ) memcpy( scratch + i * 4, color, 4 );
+				RecompressTile( mega->GetImageCompressionFormat(), scratch, decoded->pic );
+			} else {
+				DeRecompressTile( level, decoded->pic );
+			}
+
+			{
+				std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
+				if ( tile->globalX == tileX && tile->globalY == tileY ) {
+					decoded->x = tileX;
+					decoded->y = tileY;
+					decoded->tileBase = tileBase;
+					tile->tileData = decoded;
+					level->RemoveDirtyTile( tile );
+				} else {
+					level->ReleaseTile( decoded );
+				}
+			}
+			++numProcessedTiles;
+			didWork = true;
+		}
+		EndActiveMegaTextureWork( mega );
+	}
+	return didWork;
+}
+
 unsigned int idMegaTextureTileDecompressor::Run( void *parameter ) {
 	(void)parameter;
 	while ( !terminate ) {
-		idMegaTexture *mega = BeginActiveMegaTextureWork();
-		bool didWork = false;
-		if ( mega ) {
-			idMegaTextureLevel *level = NULL;
-			idMegaTextureTile *tile = NULL;
-			tileData_t *decoded = NULL;
-			int tileX = 0;
-			int tileY = 0;
-			int tileBase = 0;
-			bool decodeTile = false;
-			{
-				std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
-				tile = FindTileToDecode( mega, level );
-				if ( tile && level ) {
-					const int limit = r_megaTilesPerSecond.GetInteger();
-					const int now = Sys_Milliseconds();
-					const int interval = limit > 0 && 1000 / limit > 1 ? 1000 / limit : 1;
-					if ( mega->IsForcedUpdate() || limit <= 0 || now - lastProcessedTime >= interval ) {
-						lastProcessedTime = now;
-						decoded = level->GetAvailableTile();
-						if ( decoded ) {
-							tileX = tile->globalX;
-							tileY = tile->globalY;
-							tileBase = level->tileBase;
-							GetCompressedTileData( mega, level, tile );
-							SnapshotCompressedTileData();
-							decodeTile = true;
-						}
-					}
-				}
-			}
-
-			// DCT decode, mip generation, and optional DXT recompression are the
-			// expensive portion. They must not hold the per-frame renderer lock.
-			if ( decodeTile ) {
-				if ( r_megaShowGrid.GetBool() ) {
-					memcpy( decoded->pic, mega->GetGridTileData(), RuntimeTileBytes( mega->GetImageCompressionFormat() ) );
-				} else if ( r_megaShowTileSize.GetBool() ) {
-					byte *scratch = mega->GetTileRecompressionScratch();
-					const byte color[4] = {
-						(byte)( compressedData.size >= 12288 ? 255 : 0 ),
-						(byte)( compressedData.size >= 5120 && compressedData.size < 12288 ? 255 : 0 ),
-						(byte)( compressedData.size < 5120 ? 255 : 0 ), 255 };
-					for ( int i = 0; i < 128 * 128; ++i ) memcpy( scratch + i * 4, color, 4 );
-					RecompressTile( mega->GetImageCompressionFormat(), scratch, decoded->pic );
-				} else {
-					DeRecompressTile( level, decoded->pic );
-				}
-
-				{
-					std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
-					if ( tile->globalX == tileX && tile->globalY == tileY ) {
-						decoded->x = tileX;
-						decoded->y = tileY;
-						decoded->tileBase = tileBase;
-						tile->tileData = decoded;
-						level->RemoveDirtyTile( tile );
-					} else {
-						level->ReleaseTile( decoded );
-					}
-				}
-				++numProcessedTiles;
-				didWork = true;
-			}
-			EndActiveMegaTextureWork( mega );
-		}
-		if ( didWork ) continue;
+		if ( RunStep() ) continue;
 		std::unique_lock<std::mutex> waitLock( stateMutex );
 		signal.wait_for( waitLock, std::chrono::milliseconds( 5 ) );
 	}

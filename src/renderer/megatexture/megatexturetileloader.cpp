@@ -73,6 +73,9 @@ void idMegaTextureTileLoader::Shutdown() {
 void idMegaTextureTileLoader::StartThread() {
 	if ( thread ) return;
 	terminate = false;
+#if defined( __wasi__ )
+	return;		// MegaTexture_RunWorkers does the work
+#endif
 	thread = new std::thread( [this]() { Run( NULL ); } );
 }
 
@@ -201,96 +204,100 @@ void idMegaTextureTileLoader::LoadInterleavedChildren( idMegaTexture *mega, idMe
 	}
 }
 
+bool idMegaTextureTileLoader::RunStep( std::vector<byte> *loadData ) {
+	idMegaTexture *mega = BeginActiveMegaTextureWork();
+	bool didWork = false;
+	if ( mega ) {
+		idMegaTextureTile *tile = NULL;
+		idMegaTextureLevel *level = NULL;
+		int tileX = 0;
+		int tileY = 0;
+		int tileNums[5] = { -1, -1, -1, -1, -1 };
+		int tileBytes[5] = { 0, 0, 0, 0, 0 };
+		int childX[4] = { 0, 0, 0, 0 };
+		int childY[4] = { 0, 0, 0, 0 };
+		int loadCount = 0;
+		{
+			std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
+			tile = FindTileToLoad( mega );
+			if ( tile ) {
+				level = tile->level;
+				tileX = tile->globalX;
+				tileY = tile->globalY;
+				tileNums[0] = tile->GetTileNum();
+				tileBytes[0] = mega->GetTileDataSize( tileNums[0] ) + 3;
+				loadCount = 1;
+
+				// Level zero is stored interleaved with each level-one parent.
+				// Stage all five reads away from live tile buffers so a view
+				// update can invalidate this job safely while I/O is in flight.
+				if ( level && level->levelNum == 1 ) {
+					idMegaTextureLevel *childLevel = mega->GetLevel( 0 );
+					if ( childLevel && childLevel->isInterleaved ) {
+						for ( int child = 0; child < 4; ++child ) {
+							childX[child] = tileX * 2 + ( child & 1 );
+							childY[child] = tileY * 2 + ( child >> 1 );
+							if ( childX[child] < 0 || childY[child] < 0 ||
+								 childX[child] >= childLevel->tilesPerAxis || childY[child] >= childLevel->tilesPerAxis ) {
+								continue;
+							}
+							if ( !tile->childCompressedTileData[child] ) {
+								tile->childCompressedTileData[child] = new byte[childLevel->maxCompressedTileSize + 3];
+								level->AddUsedMemory( childLevel->maxCompressedTileSize + 3 );
+							}
+							tileNums[loadCount] = childLevel->tileBase + childX[child] + childY[child] * childLevel->tilesPerAxis;
+							tileBytes[loadCount] = mega->GetTileDataSize( tileNums[loadCount] ) + 3;
+							++loadCount;
+						}
+					}
+				}
+			}
+		}
+
+		bool loaded = tile != NULL && loadCount > 0;
+		for ( int i = 0; loaded && i < loadCount; ++i ) {
+			loadData[i].resize( tileBytes[i] );
+			loaded = tileBytes[i] > 3 && LoadTile( loadData[i].data(), mega, tileNums[i] ) == tileBytes[i];
+		}
+
+		if ( loaded ) {
+			std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
+			if ( tile->globalX == tileX && tile->globalY == tileY ) {
+				byte *destination = tile->GetCompressedTileData();
+				if ( destination ) {
+					memcpy( destination, loadData[0].data(), tileBytes[0] );
+					int loadIndex = 1;
+					idMegaTextureLevel *childLevel = mega->GetLevel( 0 );
+					if ( level && level->levelNum == 1 && childLevel && childLevel->isInterleaved ) {
+						for ( int child = 0; child < 4 && loadIndex < loadCount; ++child ) {
+							if ( childX[child] < 0 || childY[child] < 0 ||
+								 childX[child] >= childLevel->tilesPerAxis || childY[child] >= childLevel->tilesPerAxis ) {
+								continue;
+							}
+							memcpy( tile->childCompressedTileData[child], loadData[loadIndex].data(), tileBytes[loadIndex] );
+							idMegaTextureTile *childTile = childLevel->GetTileLocal( childX[child] & 15, childY[child] & 15 );
+							if ( childTile->globalX == childX[child] && childTile->globalY == childY[child] ) {
+								childTile->SetLoaded( true );
+							}
+							++loadIndex;
+						}
+					}
+					tile->SetLoaded( true );
+					didWork = true;
+					++numProcessedTiles;
+				}
+			}
+		}
+		EndActiveMegaTextureWork( mega );
+	}
+	return didWork;
+}
+
 unsigned int idMegaTextureTileLoader::Run( void *parameter ) {
 	(void)parameter;
 	std::vector<byte> loadData[5];
 	while ( !terminate ) {
-		idMegaTexture *mega = BeginActiveMegaTextureWork();
-		bool didWork = false;
-		if ( mega ) {
-			idMegaTextureTile *tile = NULL;
-			idMegaTextureLevel *level = NULL;
-			int tileX = 0;
-			int tileY = 0;
-			int tileNums[5] = { -1, -1, -1, -1, -1 };
-			int tileBytes[5] = { 0, 0, 0, 0, 0 };
-			int childX[4] = { 0, 0, 0, 0 };
-			int childY[4] = { 0, 0, 0, 0 };
-			int loadCount = 0;
-			{
-				std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
-				tile = FindTileToLoad( mega );
-				if ( tile ) {
-					level = tile->level;
-					tileX = tile->globalX;
-					tileY = tile->globalY;
-					tileNums[0] = tile->GetTileNum();
-					tileBytes[0] = mega->GetTileDataSize( tileNums[0] ) + 3;
-					loadCount = 1;
-
-					// Level zero is stored interleaved with each level-one parent.
-					// Stage all five reads away from live tile buffers so a view
-					// update can invalidate this job safely while I/O is in flight.
-					if ( level && level->levelNum == 1 ) {
-						idMegaTextureLevel *childLevel = mega->GetLevel( 0 );
-						if ( childLevel && childLevel->isInterleaved ) {
-							for ( int child = 0; child < 4; ++child ) {
-								childX[child] = tileX * 2 + ( child & 1 );
-								childY[child] = tileY * 2 + ( child >> 1 );
-								if ( childX[child] < 0 || childY[child] < 0 ||
-									 childX[child] >= childLevel->tilesPerAxis || childY[child] >= childLevel->tilesPerAxis ) {
-									continue;
-								}
-								if ( !tile->childCompressedTileData[child] ) {
-									tile->childCompressedTileData[child] = new byte[childLevel->maxCompressedTileSize + 3];
-									level->AddUsedMemory( childLevel->maxCompressedTileSize + 3 );
-								}
-								tileNums[loadCount] = childLevel->tileBase + childX[child] + childY[child] * childLevel->tilesPerAxis;
-								tileBytes[loadCount] = mega->GetTileDataSize( tileNums[loadCount] ) + 3;
-								++loadCount;
-							}
-						}
-					}
-				}
-			}
-
-			bool loaded = tile != NULL && loadCount > 0;
-			for ( int i = 0; loaded && i < loadCount; ++i ) {
-				loadData[i].resize( tileBytes[i] );
-				loaded = tileBytes[i] > 3 && LoadTile( loadData[i].data(), mega, tileNums[i] ) == tileBytes[i];
-			}
-
-			if ( loaded ) {
-				std::lock_guard<std::recursive_mutex> guard( mega->GetLock() );
-				if ( tile->globalX == tileX && tile->globalY == tileY ) {
-					byte *destination = tile->GetCompressedTileData();
-					if ( destination ) {
-						memcpy( destination, loadData[0].data(), tileBytes[0] );
-						int loadIndex = 1;
-						idMegaTextureLevel *childLevel = mega->GetLevel( 0 );
-						if ( level && level->levelNum == 1 && childLevel && childLevel->isInterleaved ) {
-							for ( int child = 0; child < 4 && loadIndex < loadCount; ++child ) {
-								if ( childX[child] < 0 || childY[child] < 0 ||
-									 childX[child] >= childLevel->tilesPerAxis || childY[child] >= childLevel->tilesPerAxis ) {
-									continue;
-								}
-								memcpy( tile->childCompressedTileData[child], loadData[loadIndex].data(), tileBytes[loadIndex] );
-								idMegaTextureTile *childTile = childLevel->GetTileLocal( childX[child] & 15, childY[child] & 15 );
-								if ( childTile->globalX == childX[child] && childTile->globalY == childY[child] ) {
-									childTile->SetLoaded( true );
-								}
-								++loadIndex;
-							}
-						}
-						tile->SetLoaded( true );
-						didWork = true;
-						++numProcessedTiles;
-					}
-				}
-			}
-			EndActiveMegaTextureWork( mega );
-		}
-		if ( didWork ) {
+		if ( RunStep( loadData ) ) {
 			if ( megaTextureTileDecompressor ) megaTextureTileDecompressor->SignalThread();
 			continue;
 		}
@@ -299,6 +306,18 @@ unsigned int idMegaTextureTileLoader::Run( void *parameter ) {
 	}
 	return 0;
 }
+
+#if defined( __wasi__ )
+void MegaTexture_RunWorkers( int maxTiles ) {
+	static std::vector<byte> loadData[5];
+	for ( int i = 0; i < maxTiles; ++i ) {
+		const bool loaded = megaTextureTileLoader->RunStep( loadData );
+		if ( !megaTextureTileDecompressor->RunStep() && !loaded ) {
+			return;
+		}
+	}
+}
+#endif
 
 static int MegaMetricSum( const int *values ) {
 	const int threshold = Sys_Milliseconds() - 1000;

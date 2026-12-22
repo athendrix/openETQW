@@ -27,6 +27,7 @@ GNU General Public License for more details.
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 class idMegaTexture;
 class idMegaTextureTile;
@@ -46,6 +47,7 @@ public:
 	int				GetNumProcessedTiles() const;
 	void			SignalThread();
 	unsigned int	Run( void *parameter );
+	bool			RunStep( std::vector<byte> *loadData );	// loads one tile; false: none to load
 	void			Stop();
 
 private:
@@ -68,6 +70,11 @@ private:
 	std::atomic<bool> terminate;
 	std::atomic<bool> forceUpdate;
 };
+
+#if defined( __wasi__ )
+// a Valhalla ROM has no threads: does the two workers' work for up to maxTiles tiles
+void MegaTexture_RunWorkers( int maxTiles );
+#endif
 
 int GetMegaTilesPerSecond();
 int GetCompressedUsefulKiloBytesReadPerSecond();

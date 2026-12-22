@@ -517,7 +517,11 @@ void DHT_Frame( void ) {
 	// the routers, when we know too few nodes
 	if ( !state.routersAsked && net_dhtRouters.GetBool() && GoodNodes() < DHT_ENOUGH_NODES && now >= state.nextSave - DHT_SAVE_SECONDS + 3 ) {
 		state.routersAsked = true;
+#if defined( __wasi__ )
+		LookUpRouters();	// no threads in a Valhalla ROM
+#else
 		std::thread( LookUpRouters ).detach();
+#endif
 	}
 	{
 		std::lock_guard< std::mutex > hold( state.routerLock );

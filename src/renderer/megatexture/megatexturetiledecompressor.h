@@ -65,6 +65,7 @@ public:
 	int				GetNumProcessedTiles() const;
 	void			SignalThread();
 	unsigned int	Run( void *parameter );
+	bool			RunStep();		// decodes one tile; false: none to decode
 	void			Stop();
 
 	void			RecompressTile( imageCompressionFormat_t format, byte *source, byte *tileData );

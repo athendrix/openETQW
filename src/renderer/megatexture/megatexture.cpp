@@ -1114,7 +1114,11 @@ void idMegaTexture::ForceUpdate() {
 	while ( !UploadTiles( 0 ) ) {
 		if ( megaTextureTileLoader ) megaTextureTileLoader->SignalThread();
 		if ( megaTextureTileDecompressor ) megaTextureTileDecompressor->SignalThread();
+#if defined( __wasi__ )
+		MegaTexture_RunWorkers( 64 );
+#else
 		std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+#endif
 	}
 	lastShaderQuality = savedShaderQuality;
 	forcedUpdate = false;
