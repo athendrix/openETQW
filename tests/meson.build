@@ -244,6 +244,15 @@ key_char_test = executable(
 )
 test('key-char', key_char_test, suite: 'unit', timeout: 30)
 
+# 5a1b. Text in a Valhalla ROM: printf formats without "%hs", and the player's name in ASCII.
+valhalla_text_test = executable(
+  'openetqw-valhalla-text-test',
+  files('ValhallaTextTest.cpp'),
+  include_directories: [include_directories('../src/sys/valhalla'), staged_idlib_inc],
+  install: false,
+)
+test('valhalla-text', valhalla_text_test, suite: 'unit', timeout: 30)
+
 # 5a2. SDL text input: typed text (UTF-8) and Backspace, Tab, Enter and Ctrl+letters
 #      reach edit fields as SE_CHAR; the SDL clients could not type or erase in a name box
 text_input_char_test = executable(

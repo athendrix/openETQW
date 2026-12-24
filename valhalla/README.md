@@ -12,7 +12,9 @@ file**: it contains the retail game.
 | --- | --- |
 | Engine and game in one module, start-up, files, saves | works as far as it can without retail data |
 | Renderer on WebGPU: 2D, lit surfaces, stencil shadows | checked by `test_render.sh` |
-| Menus, a map, terrain, effects, sound, input | built, **not yet run with the retail game** |
+| Start-up and main menu with the retail game | reported working |
+| Menu text, the player's name from Valhalla | checked by `test_render.sh`, not yet seen with the retail game |
+| A map, terrain, effects, sound | built, **not yet run with the retail game** |
 | Map loading | Valhalla stops a call after 10 seconds of CPU time; not yet measured |
 | Multiplayer | not possible yet: a ROM has no sockets |
 | Ray tracing, intro movies in Bink, Discord | left out |

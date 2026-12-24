@@ -78,5 +78,8 @@ if grep -qE "WebGPU error|Unhandled|ROM exited" "$work/run.log"; then
 	echo "test_render: failed, see $work/run.log" >&2
 	exit 1
 fi
+grep -q "text test: ok" "$work/run.log" || { echo "test_render: the menus' text formats fail" >&2; exit 1; }
+# "valhalla run" names the player "Player 1"; the launcher gives the profile's name
+grep -q "name test: Player 1" "$work/run.log" || { echo "test_render: the player's name is not Valhalla's" >&2; exit 1; }
 python3 "$here/check_render.py" "$picture"
 echo "test_render: $picture"

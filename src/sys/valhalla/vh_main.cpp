@@ -6,6 +6,7 @@
 #pragma hdrstop
 
 #include <exception>
+#include <locale.h>
 #include <string>
 #include <time.h>
 #include <vector>
@@ -13,6 +14,7 @@
 #include <valhalla.h>
 
 #include "sys_local.h"
+#include "vh_name.h"
 #include "vh_public.h"
 #if !defined( ID_DEDICATED )
 #include "../../renderer/megatexture/megatexturetileloader.h"
@@ -170,8 +172,34 @@ template< typename T > void Guarded( T work ) {
 	}
 }
 
+#if !defined( ID_DEDICATED )
+/*
+The player's name is Valhalla's: a profile or a config may hold another one, so it is looked at
+before every frame. The game's names are single bytes, so Latin letters lose their accents and
+other scripts are left out; what the console or a colour code would read is left out too.
+*/
+void UsePlayerName( void ) {
+	static bool asked = false;
+	static char name[ VH_NAME_MAX + 1 ];
+	if ( !asked ) {
+		asked = true;
+		char given[ VH_NAME_MAX + 1 ];
+		vh_player_name( 0, given, sizeof( given ) );
+		VH_PlainName( given, name, sizeof( name ) );
+	}
+	if ( name[ 0 ] != '\0' && idStr::Cmp( cvarSystem->GetCVarString( "ui_name" ), name ) != 0 ) {
+		cvarSystem->SetCVarString( "ui_name", name );
+	}
+}
+#endif
+
 void RunFrame( void ) {
-	Guarded( []() { common->Frame(); } );
+	Guarded( []() {
+#if !defined( ID_DEDICATED )
+		UsePlayerName();
+#endif
+		common->Frame();
+	} );
 }
 
 } // namespace
@@ -191,6 +219,7 @@ refresh rate. The ROM is not a rollback ROM, so render may change state.
 
 extern "C" VH_EXPORT( valhalla_init ) void valhalla_init( void ) {
 	vh_phase = VH_PHASE_INIT;
+	setlocale( LC_CTYPE, "C.UTF-8" );	// in "C" the wide printf functions stop at the first letter that is not ASCII
 	SampleHostTime();
 	BuildCommandLine();
 #if !defined( ID_DEDICATED )
@@ -232,6 +261,14 @@ extern "C" VH_EXPORT( valhalla_render ) void valhalla_render( void ) {
 	SampleHostTime();
 	SampleFrameSize();
 	if ( renderTest ) {
+		static bool shown = false;
+		if ( !shown ) {
+			shown = true;
+			Guarded( []() {
+				UsePlayerName();
+				common->Printf( "name test: %s\n", cvarSystem->GetCVarString( "ui_name" ) );
+			} );
+		}
 		Guarded( VH_RenderTestFrame );
 		return;
 	}

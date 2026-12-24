@@ -63,7 +63,22 @@ idRenderModel* MakeBox( const char* name, const idVec3& half, const char* materi
 	return model;
 }
 
+// The menus build their text with these formats; test_render.sh looks for the line this prints.
+void TextTest( void ) {
+	wchar_t wide[ 64 ];
+	char narrow[ 64 ];
+	idWStr::snPrintf( wide, 64, L"%hs\t%-6hs|%hc%%hs", "valley", "ab", 'c' );
+	bool ok = idWStr::Cmp( wide, L"valley\tab    |c%hs" ) == 0;
+	idWStr::snPrintf( wide, 64, L"caf\u00e9 %ls %i", L"\u2122", 5 );
+	ok = ok && idWStr::Cmp( wide, L"caf\u00e9 \u2122 5" ) == 0;
+	ok = ok && idWStr::Cmp( va( L"%hs", "sewer" ), L"sewer" ) == 0;
+	idStr::snPrintf( narrow, sizeof( narrow ), "%hs %.2hs", "valley", "sewer" );
+	ok = ok && idStr::Cmp( narrow, "valley se" ) == 0;
+	common->Printf( "text test: %s\n", ok ? "ok" : "failed" );
+}
+
 void Setup( void ) {
+	TextTest();
 	world = renderSystem->AllocRenderWorld();
 	world->InitFromMap( "maps/vhtest" );		// one area with the floor: entities shadow only the world
 
