@@ -94,6 +94,24 @@ void VH_SessionSend( const vhPeer_t& peer, const void* data, int size ) {
 	}
 }
 
+int VH_SessionSeat( void ) {
+	return -1;
+}
+
+bool VH_SessionMatch( vhMatch_t& match ) {
+	match.map = vh_setting_enum( "map", match.map );
+	match.mode = vh_setting_enum( "mode", match.mode );
+	match.fill = static_cast< int >( vh_setting_int( "fill", match.fill ) );
+	match.skill = vh_setting_enum( "bot_skill", match.skill );
+	match.timeLimit = static_cast< int >( vh_setting_int( "time_limit", match.timeLimit ) );
+	match.teamDamage = vh_setting_bool( "team_damage", match.teamDamage ) != 0;
+	return true;
+}
+
+bool VH_SessionMatchChanged( void ) {
+	return vh_settings_changed() == 1;
+}
+
 extern "C" VH_EXPORT( valhalla_server_init ) void valhalla_server_init( void ) {
 	VH_Init();
 }
@@ -106,7 +124,19 @@ extern "C" VH_EXPORT( valhalla_server_tick ) void valhalla_server_tick( void ) {
 
 #else
 
+bool VH_SessionMatch( vhMatch_t& ) {
+	return false;
+}
+
+bool VH_SessionMatchChanged( void ) {
+	return false;
+}
+
 #if defined( VH_SESSION_CLIENT )
+
+int VH_SessionSeat( void ) {
+	return vh_session_player();
+}
 
 namespace {
 vhPacketSender sender;
@@ -139,6 +169,10 @@ void VH_SessionSend( const vhPeer_t& peer, const void* data, int size ) {
 }
 
 #else
+
+int VH_SessionSeat( void ) {
+	return 0;
+}
 
 vhSession_t VH_Session( void ) {
 	return VH_SESSION_NONE;

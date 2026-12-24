@@ -135,6 +135,7 @@ const char*		SDL_GetGamepadName( SDL_Gamepad* pad );
 const char*		SDL_GetGamepadNameForID( SDL_JoystickID id );
 bool			SDL_GetGamepadButton( SDL_Gamepad* pad, SDL_GamepadButton button );
 Sint16			SDL_GetGamepadAxis( SDL_Gamepad* pad, SDL_GamepadAxis axis );
+bool			SDL_RumbleGamepad( SDL_Gamepad* pad, Uint16 low, Uint16 high, Uint32 msec );
 bool			SDL_GamepadHasSensor( SDL_Gamepad* pad, SDL_SensorType type );
 bool			SDL_SetGamepadSensorEnabled( SDL_Gamepad* pad, SDL_SensorType type, bool enabled );
 bool			SDL_GetGamepadSensorData( SDL_Gamepad* pad, SDL_SensorType type, float* data, int count );

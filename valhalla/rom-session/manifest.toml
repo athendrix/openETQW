@@ -30,6 +30,14 @@ rollback = false
 savestates = false
 max_players = 32
 
+[input]
+rumble = true
+motion = true
+text = true
+
+[host]
+wants = ["prefs"]
+
 [saves]
 max_mb = 1024
 
@@ -39,3 +47,66 @@ client = "client.wasm"
 placement = "host"
 command_max = 1024
 view_max = 16
+
+# the match, picked by the lobby's host; src/sys/valhalla/vh_match.h has the same choices in
+# the same order
+[[session.settings]]
+name = "map"
+label = "Map"
+type = "enum"
+choices = ["Area 22", "The Ark", "Canyon", "Island", "Outskirts", "Quarry", "Refinery", "Salvage", "Sewer", "Slipgate", "Valley", "Volcano"]
+default = "Valley"
+group = "Match"
+
+[[session.settings]]
+name = "mode"
+label = "Mode"
+type = "enum"
+choices = ["Objective", "Stopwatch"]
+default = "Objective"
+group = "Match"
+description = "Stopwatch: the teams swap sides, and the faster attack wins"
+
+[[session.settings]]
+name = "time_limit"
+label = "Time limit (minutes)"
+type = "int"
+default = 20
+min = 5
+max = 60
+step = 5
+group = "Match"
+
+[[session.settings]]
+name = "team_damage"
+label = "Team damage"
+type = "bool"
+default = true
+group = "Match"
+
+[[session.settings]]
+name = "fill"
+label = "Fill up with bots to"
+type = "int"
+default = 8
+min = 0
+max = 16
+step = 1
+group = "Bots"
+description = "Bots join until this many play, and leave as people join; 0 for no bots"
+
+[[session.settings]]
+name = "bot_skill"
+label = "Bot difficulty"
+type = "enum"
+choices = ["Easy", "Normal", "Expert"]
+default = "Normal"
+group = "Bots"
+
+[[session.presets]]
+name = "Full battle"
+values = { fill = 16, time_limit = 30 }
+
+[[session.presets]]
+name = "People only"
+values = { fill = 0 }

@@ -262,6 +262,16 @@ valhalla_packets_test = executable(
 )
 test('valhalla-packets', valhalla_packets_test, suite: 'unit', timeout: 60)
 
+# 5a1d. A Valhalla lobby's settings, camera units, and which gamepad vibration plays.
+valhalla_match_test = executable(
+  'openetqw-valhalla-match-test',
+  files('ValhallaMatchTest.cpp'),
+  include_directories: [include_directories('../src/sys/valhalla'), include_directories('../src/sys/sdl')],
+  install: false,
+)
+test('valhalla-match', valhalla_match_test, suite: 'unit', timeout: 30,
+  args: files('../valhalla/rom-session/manifest.toml'))
+
 # 5a2. SDL text input: typed text (UTF-8) and Backspace, Tab, Enter and Ctrl+letters
 #      reach edit fields as SE_CHAR; the SDL clients could not type or erase in a name box
 text_input_char_test = executable(

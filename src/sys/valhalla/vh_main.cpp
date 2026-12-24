@@ -14,6 +14,8 @@
 #include <valhalla.h>
 
 #include "sys_local.h"
+#include "../../framework/async/AsyncNetwork.h"
+#include "vh_camera.h"
 #include "vh_name.h"
 #include "vh_public.h"
 #include "vh_session.h"
@@ -115,6 +117,7 @@ The command line: the defaults, then /assets/valhalla.txt if the player's data h
 (one line of "+set name value" and "+command" words, as on the desktop).
 */
 std::vector< std::string > arguments;
+vhMatch_t match;		// a session server's
 
 void AddWords( const char* text ) {
 	std::string word;
@@ -150,6 +153,33 @@ void BuildCommandLine( void ) {
 		text[ length ] = '\0';
 		fclose( f );
 		AddWords( text );
+	}
+	if ( VH_SessionMatch( match ) ) {
+		for ( const auto& cvar : VH_MatchCvars( match ) ) {
+			arguments.push_back( "+set" );
+			arguments.push_back( cvar.first );
+			arguments.push_back( cvar.second );
+		}
+		arguments.push_back( "+spawnServer" );
+		arguments.push_back( VH_MatchMap( match ) );
+		Sys_Printf( "match: %s, %s, %d players and bots, skill %s, %d minutes, team damage %d\n", VH_MatchMap( match ),
+			VH_MatchValue( VH_MATCH_MODES, match.mode ), match.fill, VH_MatchValue( VH_MATCH_SKILLS, match.skill ),
+			match.timeLimit, match.teamDamage ? 1 : 0 );
+	}
+}
+
+// the host changed the settings while the match runs
+void FollowMatchSettings( void ) {
+	if ( !VH_SessionMatchChanged() ) {
+		return;
+	}
+	const vhMatch_t before = match;
+	VH_SessionMatch( match );
+	for ( const auto& cvar : VH_MatchCvars( match ) ) {
+		cvarSystem->SetCVarString( cvar.first.c_str(), cvar.second.c_str() );
+	}
+	if ( VH_MatchNeedsRestart( before, match ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "spawnServer %s\n", VH_MatchMap( match ) ) );
 	}
 }
 
@@ -189,12 +219,71 @@ void UsePlayerName( void ) {
 	if ( !asked ) {
 		asked = true;
 		char given[ VH_NAME_MAX + 1 ];
-		vh_player_name( 0, given, sizeof( given ) );
+		vh_player_name( VH_SessionSeat(), given, sizeof( given ) );
 		VH_PlainName( given, name, sizeof( name ) );
 	}
 	if ( name[ 0 ] != '\0' && idStr::Cmp( cvarSystem->GetCVarString( "ui_name" ), name ) != 0 ) {
 		cvarSystem->SetCVarString( "ui_name", name );
 	}
+}
+
+idCVar vh_camera( "vh_camera", "0 0 0 0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_PROFILE, "the camera settings last taken from Valhalla: mouse, stick, invert up and down, invert left and right" );
+
+/*
+The player's camera settings in Valhalla are where the game's start from: each is taken over when
+it differs from the one taken last (vh_camera, kept with the game's own settings), so a change
+made in the game's menus stays, and going back to "the game's own" in Valhalla undoes it. The
+game's profile may load at any time, so they are looked at before every frame.
+*/
+void UseCameraSettings( void ) {
+	static bool asked = false;
+	static vh_prefs_t prefs;
+	if ( !asked ) {
+		asked = true;
+		if ( vh_prefs( 0, &prefs, sizeof( prefs ) ) < 0 ) {
+			memset( &prefs, 0, sizeof( prefs ) );
+		}
+		if ( prefs.fov != 0 ) {		// the game never saves this one
+			cvarSystem->SetCVarString( "g_fov", va( "%d", idMath::Ftoi( VH_GameFov( prefs.fov ) + 0.5f ) ) );
+		}
+	}
+	const char* now = va( "%d %d %d %d", prefs.mouse_look, prefs.stick_look, prefs.invert_y, prefs.invert_x );
+	if ( idStr::Cmp( vh_camera.GetString(), now ) == 0 ) {
+		return;
+	}
+	int mouse = 0, stick = 0, invertY = 0, invertX = 0;
+	sscanf( vh_camera.GetString(), "%d %d %d %d", &mouse, &stick, &invertY, &invertX );
+	vh_camera.SetString( now );
+	if ( mouse != prefs.mouse_look ) {
+		cvarSystem->SetCVarFloat( "sensitivity", prefs.mouse_look != 0 ? VH_MouseSensitivity( prefs.mouse_look ) : 5.0f );
+	}
+	if ( stick != prefs.stick_look ) {
+		const float speed = prefs.stick_look != 0 ? VH_StickYawSpeed( prefs.stick_look ) : 200.0f;
+		cvarSystem->SetCVarFloat( "in_aim_yawSpeed", speed );
+		cvarSystem->SetCVarFloat( "in_aim_pitchSpeed", speed * 0.7f );	// the game's own proportion
+	}
+	if ( invertY != prefs.invert_y ) {
+		cvarSystem->SetCVarFloat( "m_pitch", prefs.invert_y ? -VH_CAMERA_M_YAW : VH_CAMERA_M_YAW );
+		cvarSystem->SetCVarBool( "in_aim_invertPitch", prefs.invert_y != 0 );
+	}
+	if ( invertX != prefs.invert_x ) {
+		cvarSystem->SetCVarFloat( "m_yaw", prefs.invert_x ? -VH_CAMERA_M_YAW : VH_CAMERA_M_YAW );
+		cvarSystem->SetCVarBool( "in_aim_invertYaw", prefs.invert_x != 0 );
+	}
+}
+
+/*
+In a session there is one server to play on and Valhalla has already brought everyone to it: the
+player's half joins it by itself, and again after a map change or an error dropped it. Leaving
+the match is leaving the game, through Valhalla.
+*/
+void JoinSession( void ) {
+	static int nextTry = 0;
+	if ( VH_Session() != VH_SESSION_IS_CLIENT || idAsyncNetwork::client.IsActive() || Sys_Milliseconds() < nextTry ) {
+		return;
+	}
+	nextTry = Sys_Milliseconds() + 3000;
+	idAsyncNetwork::client.ConnectToServer( VH_ServerAddress() );
 }
 #endif
 
@@ -202,6 +291,10 @@ void RunFrame( void ) {
 	Guarded( []() {
 #if !defined( ID_DEDICATED )
 		UsePlayerName();
+		UseCameraSettings();
+		JoinSession();
+#else
+		FollowMatchSettings();
 #endif
 		common->Frame();
 	} );
@@ -247,6 +340,13 @@ void SessionTestFrame( void ) {
 		}
 		return;
 	}
+#if !defined( ID_DEDICATED )
+	if ( sent == 0 ) {
+		char name[ VH_NAME_MAX + 1 ];
+		vh_player_name( VH_SessionSeat(), name, sizeof( name ) );
+		Sys_Printf( "session test: seat %d is %s\n", VH_SessionSeat(), name );
+	}
+#endif
 	while ( testPort.GetPacket( from, data, size, sizeof( data ) ) ) {
 		bool same = Sys_CompareNetAdrBase( from, VH_ServerAddress() ) && size == TEST_SIZES[ returned % sizes ];
 		for ( int i = 0; same && i < size; i++ ) {
@@ -342,6 +442,8 @@ void VH_Render( void ) {
 			shown = true;
 			Guarded( []() {
 				UsePlayerName();
+				UseCameraSettings();
+				cmdSystem->BufferCommandText( CMD_EXEC_NOW, "gamepadRumble 1 1 100" );
 				common->Printf( "name test: %s\n", cvarSystem->GetCVarString( "ui_name" ) );
 			} );
 		}

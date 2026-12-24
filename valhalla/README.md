@@ -17,6 +17,7 @@ file**: it contains the retail game.
 | A map, terrain, effects, sound | built, **not yet run with the retail game** |
 | Map loading | from the menu it can take more than the 10 seconds Valhalla gives a frame, and is stopped; at start-up it has 60 |
 | Server and client halves, for Valhalla's lobbies | packets between them checked by `test_session.sh`; **no match yet**, see below |
+| Vibration, gyro, camera settings, on-screen keyboard | built, **not yet tried with a gamepad** |
 | Ray tracing, intro movies in Bink, Discord | left out |
 
 ## Building
@@ -98,10 +99,26 @@ and shows the match's settings, alone or with others, and the server browser is 
   Valhalla (`vh_session.cpp`, `vh_packets.h`), so the game's own network code is unchanged.
 - The server starts the engine and the game module, up to the first retail file it needs.
 - **What is missing:** a Valhalla server can read only its ROM's `server/` folder, not the
-  bound game. After that: the client joining by itself, the lobby's settings, and players'
-  names.
+  bound game, so it can't load a map.
+- The lobby's settings (map, mode, time limit, team damage, bots, their difficulty) are in
+  `rom-session/manifest.toml` and `vh_match.h`; `test_session.sh` checks that they reach the
+  server. A match starts as soon as someone has joined. Campaigns are not among the modes yet.
+- The client joins the server by itself, and again if it is dropped (`JoinSession`). This is
+  built but can't run before the server loads a map.
 
 `openetqw_client`, the single module that `pack.sh` packs, stays the playable build until then.
+
+## Gamepad and player settings
+
+- **Vibration**: shots, damage, hard landings, death, damage to your vehicle, and explosions near
+  you. `in_gamepadRumble` is its strength, 0 to 1; Valhalla's own setting applies on top.
+- **Gyro aiming**: off by default. `+set in_gamepadGyro 1` turns it on, and
+  `+set in_gyro_zoomedOnly 1` limits it to aiming down sights.
+- **Camera**: Valhalla's Settings > Camera (mouse and stick speed, inverted look, field of
+  view) set the game's own settings. A later change in the game's menus stays until the one in
+  Valhalla changes. The game limits its field of view, to about 106 to 125 degrees on a 16:9
+  screen, so narrower settings give 106.
+- **Text boxes** open Valhalla's keyboard if the last button pressed was the gamepad's.
 
 ## How it works
 

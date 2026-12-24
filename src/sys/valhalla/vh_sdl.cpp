@@ -5,7 +5,7 @@
 // Valhalla reports which keys and buttons are held, once an update; VH_SampleInput turns
 // the changes into events, which the engine reads at its next frame. Characters come from
 // the keys with a US layout: Valhalla gives a ROM keys, not text, unless it opens the
-// host's own text screen.
+// host's own text screen, which is done for a player who is using a gamepad.
 
 #include "../../framework/precompiled.h"
 #pragma hdrstop
@@ -42,6 +42,11 @@ bool mousePresent = false;
 
 vh_pad pad;
 bool padAnnounced = false;
+bool padInUse = false;			// the last button pressed was the pad's, not a key or the mouse's
+vh_motion_t motion;
+
+bool textWanted = false;		// a text box took the focus while the pad was in use
+bool textOpen = false;			// Valhalla's keyboard is up for it
 
 const Uint64 REPEAT_DELAY_NS = 500000000ull;
 const Uint64 REPEAT_NS = 33000000ull;
@@ -99,6 +104,7 @@ void PushKey( int scancode, bool down ) {
 	event.key.mod = mod;
 	event.key.down = down;
 	events.push_back( event );
+	padInUse = false;
 	const char c = Character( scancode, ( mod & SDL_KMOD_SHIFT ) != 0, capsLock );
 	if ( down && textInput && c != '\0' && ( mod & ( SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI ) ) == 0 ) {
 		SDL_Event text = {};
@@ -168,6 +174,7 @@ void SamplePointer( void ) {
 			event.button.down = ( now.buttons & buttons[ i ][ 0 ] ) != 0;
 			event.type = event.button.down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
 			event.button.button = buttons[ i ][ 1 ];
+			padInUse = false;
 			events.push_back( event );
 		}
 	}
@@ -183,6 +190,10 @@ void SamplePointer( void ) {
 // Valhalla always has a pad for player 1, real or not; the engine hears of it once it is used
 void SamplePad( void ) {
 	vh_input( 0, &pad );
+	padInUse |= pad.buttons != 0;
+	if ( vh_motion( 0, &motion, sizeof( motion ) ) <= 0 ) {
+		memset( &motion, 0, sizeof( motion ) );
+	}
 	if ( !padAnnounced && ( pad.buttons != 0 || pad.lt > 64 || pad.rt > 64 || abs( pad.lx ) > 12000 || abs( pad.ly ) > 12000 ||
 		abs( pad.rx ) > 12000 || abs( pad.ry ) > 12000 ) ) {
 		padAnnounced = true;
@@ -193,12 +204,70 @@ void SamplePad( void ) {
 	}
 }
 
+void PressEnter( void ) {
+	for ( int down = 1; down >= 0; down-- ) {
+		SDL_Event event = {};
+		event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+		event.key.scancode = SDL_SCANCODE_RETURN;
+		event.key.key = SDLK_RETURN;
+		event.key.down = down != 0;
+		events.push_back( event );
+	}
+}
+
+// Valhalla's own keyboard: what it returns is typed into the box, then Enter
+void SampleText( void ) {
+	if ( textWanted ) {
+		textWanted = false;
+		static const char prompt[] = "Enter text";
+		struct {
+			vh_text_request_t	head;
+			char				prompt[ sizeof( prompt ) - 1 ];
+		} request = {};
+		request.head.size = sizeof( request.head ) + sizeof( request.prompt );
+		request.head.flags = VH_TEXT_FINAL_ONLY;
+		request.head.max_chars = 128;
+		request.head.prompt_len = sizeof( request.prompt );
+		memcpy( request.prompt, prompt, sizeof( request.prompt ) );
+		textOpen = vh_text_request( 0, &request, request.head.size ) >= 0;
+	}
+	if ( !textOpen ) {
+		return;
+	}
+	if ( !textInput ) {
+		vh_text_cancel( 0 );
+		textOpen = false;
+		return;
+	}
+	struct {
+		vh_text_event_t	head;
+		char			text[ 1024 ];
+	} answer = {};
+	if ( vh_text_event( 0, &answer, sizeof( answer ) ) < static_cast< int >( sizeof( answer.head ) ) || answer.head.kind < VH_TEXT_DONE ) {
+		return;
+	}
+	textOpen = false;
+	if ( answer.head.kind != VH_TEXT_DONE ) {
+		return;
+	}
+	for ( int i = 0; i < answer.head.text_len && i < static_cast< int >( sizeof( answer.text ) ); i++ ) {
+		if ( answer.text[ i ] >= ' ' && answer.text[ i ] <= '~' ) {	// as from the keys
+			SDL_Event text = {};
+			text.type = SDL_EVENT_TEXT_INPUT;
+			text.text.text = TextOf( answer.text[ i ] );
+			events.push_back( text );
+		}
+	}
+	PressEnter();
+}
+
 } // namespace
 
 void VH_SampleInput( void ) {
 	SampleKeys();
 	SamplePointer();
 	SamplePad();
+	SampleText();
 }
 
 void VH_SetFrameSize( int width, int height ) {
@@ -290,11 +359,13 @@ bool SDL_GetWindowRelativeMouseMode( SDL_Window* ) {
 
 bool SDL_StartTextInput( SDL_Window* ) {
 	textInput = true;
+	textWanted = padInUse;
 	return true;
 }
 
 bool SDL_StopTextInput( SDL_Window* ) {
 	textInput = false;
+	textWanted = false;
 	return true;
 }
 
@@ -377,16 +448,34 @@ Sint16 SDL_GetGamepadAxis( SDL_Gamepad*, SDL_GamepadAxis axis ) {
 	return 0;
 }
 
-bool SDL_GamepadHasSensor( SDL_Gamepad*, SDL_SensorType ) {
-	return false;
+bool SDL_RumbleGamepad( SDL_Gamepad*, Uint16 low, Uint16 high, Uint32 msec ) {
+	if ( vh_phase == VH_PHASE_INIT ) {
+		return false;	// not allowed there
+	}
+	vh_haptic_t effect = {};
+	effect.kind = VH_HAPTIC_RUMBLE;
+	effect.duration_ms = static_cast< uint16_t >( Min< Uint32 >( msec, 5000 ) );
+	effect.low = low;
+	effect.high = high;
+	return vh_haptic( 0, &effect, sizeof( effect ) ) == 1;
 }
 
-bool SDL_SetGamepadSensorEnabled( SDL_Gamepad*, SDL_SensorType, bool ) {
-	return false;
+bool SDL_GamepadHasSensor( SDL_Gamepad*, SDL_SensorType type ) {
+	return type == SDL_SENSOR_GYRO && ( motion.flags & VH_MOTION_GYRO ) != 0;
 }
 
-bool SDL_GetGamepadSensorData( SDL_Gamepad*, SDL_SensorType, float*, int ) {
-	return false;
+bool SDL_SetGamepadSensorEnabled( SDL_Gamepad*, SDL_SensorType, bool enabled ) {
+	return enabled;		// read every update, wanted or not
+}
+
+bool SDL_GetGamepadSensorData( SDL_Gamepad* gamepad, SDL_SensorType type, float* data, int count ) {
+	if ( !SDL_GamepadHasSensor( gamepad, type ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count && i < 3; i++ ) {
+		data[ i ] = DEG2RAD( motion.gyro[ i ] * 0.001f );	// the same axes, in thousandths of a degree
+	}
+	return true;
 }
 
 bool SDL_Vulkan_LoadLibrary( const char* ) {

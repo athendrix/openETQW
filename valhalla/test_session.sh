@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Runs both halves of openETQW in a Valhalla session and sends packets of many sizes from
-# each player to the server and back, through the engine's own network class. Needs no game
+# each player to the server and back, through the engine's own network class; also checks that
+# the lobby's settings reach the server and each player's name their client. Needs no game
 # data, but a GPU or a software Vulkan driver.
 # Needs a build: valhalla/build.sh openetqw_session_server openetqw_session_client
 #
@@ -26,8 +27,14 @@ echo "sessionTest" | tee "$work/rom/assets/valhalla.txt" > "$work/rom/server/val
 	--client "$BUILD_DIR/openetqw_session_client.wasm" --license-file "$work/GPL-3.0-or-later.txt" \
 	--source "$here" -o "$work/session-test.hall" > "$work/pack.log" 2>&1 || { cat "$work/pack.log" >&2; exit 1; }
 "$VALHALLA_CLI" run "$work/session-test.hall" --players "$PLAYERS" --frames 300 --saves-dir "$work/saves" \
+	--set map=Quarry --set mode=Stopwatch --set fill=12 --set bot_skill=Expert --set time_limit=30 --set team_damage=false \
 	--guest-debug > "$work/run.log" 2>&1 || { cat "$work/run.log" >&2; exit 1; }
 grep "session test:" "$work/run.log" || true
 good="$(grep -c "session test: 28 of 28 packets returned, 0 wrong" "$work/run.log" || true)"
 [ "$good" = "$PLAYERS" ] || { echo "test_session: $good of $PLAYERS players got every packet back, see $work/run.log" >&2; exit 1; }
+match="match: quarry, sdGameRulesStopWatch, 12 players and bots, skill 2, 30 minutes, team damage 0"
+grep "match:" "$work/run.log" || true
+grep -qF "$match" "$work/run.log" || { echo "test_session: the lobby's settings did not reach the server" >&2; exit 1; }
+names="$(grep -o "session test: seat [0-9]* is ..*" "$work/run.log" | sort -u | wc -l)"
+[ "$names" = "$PLAYERS" ] || { echo "test_session: $names of $PLAYERS players know their name" >&2; exit 1; }
 echo "test_session: ok"

@@ -30,6 +30,7 @@ setup, and a profile made with retail's XInput mapping keeps working.
 #include <SDL3/SDL.h>
 #include "sys_local.h"
 #include "GamepadMapping.h"
+#include "GamepadRumble.h"
 
 static_assert( SYS_GP_EVENT_BUTTON1 == C_BUTTON1, "GamepadMapping.h: button 1" );
 static_assert( SYS_GP_EVENT_BUTTON1 + 21 <= C_NUMBERED_BUTTON_MAX, "GamepadMapping.h: numbered buttons" );
@@ -51,6 +52,7 @@ idCVar in_gamepad( "in_gamepad", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "r
 idCVar in_gamepadTriggerPress( "in_gamepadTriggerPress", "0.3", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "how far a trigger is pulled (0-1) before it counts as pressed", 0.05f, 1.0f );
 idCVar in_gamepadTriggerRelease( "in_gamepadTriggerRelease", "0.2", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "a pressed trigger counts as released below this (0-1)", 0.0f, 1.0f );
 idCVar in_gamepadGyro( "in_gamepadGyro", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL | CVAR_PROFILE, "send the gamepad's gyro to the game (axes 6 and 7), for gyro aiming" );
+idCVar in_gamepadRumble( "in_gamepadRumble", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT | CVAR_PROFILE, "gamepad vibration strength (0 is off)", 0.0f, 1.0f );
 idCVar in_gamepadStartIsEscape( "in_gamepadStartIsEscape", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "the start/menu button sends Escape (opens and closes the menu) instead of a bindable joy button" );
 idCVar in_gamepadMenuCursor( "in_gamepadMenuCursor", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "while a menu cursor shows, the left stick moves it, A clicks, B goes back, the right stick scrolls" );
 idCVar in_gamepadMenuCursorSpeed( "in_gamepadMenuCursorSpeed", "1400", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "menu cursor speed at full stick, in window pixels a second", 100.0f, 10000.0f );
@@ -162,6 +164,7 @@ public:
 			wasMenuMode = menuMode;
 		}
 
+		NoteUse();
 		UpdateButtons( menuMode );
 		UpdateTriggers( menuMode );
 		UpdateAxes( menuMode );
@@ -184,7 +187,34 @@ public:
 
 	virtual void EndInputEvents() { numEvents = 0; }
 
+	// only a pad in use vibrates, not one lying beside the keyboard
+	void Rumble( float low, float high, int msec ) {
+		const Uint64 now = SDL_GetTicksNS();
+		if ( pad == NULL || lastUsedNs == 0 || now - lastUsedNs > RUMBLE_IN_USE_NS ) {
+			return;
+		}
+		unsigned short lowMotor, highMotor;
+		if ( rumble.Play( static_cast< long long >( now / 1000000 ), low, high, msec, in_gamepadRumble.GetFloat(), lowMotor, highMotor ) ) {
+			SDL_RumbleGamepad( pad, lowMotor, highMotor, msec );
+		}
+	}
+
 private:
+	static const Uint64 RUMBLE_IN_USE_NS = 10000000000ull;
+
+	void NoteUse() {
+		bool used = false;
+		for ( int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && !used; b++ ) {
+			used = SDL_GetGamepadButton( pad, static_cast< SDL_GamepadButton >( b ) );
+		}
+		for ( int a = SDL_GAMEPAD_AXIS_LEFTX; a <= SDL_GAMEPAD_AXIS_RIGHT_TRIGGER && !used; a++ ) {
+			used = idMath::Fabs( Sys_GamepadAxisToFloat( SDL_GetGamepadAxis( pad, static_cast< SDL_GamepadAxis >( a ) ) ) ) > 0.3f;
+		}
+		if ( used ) {
+			lastUsedNs = SDL_GetTicksNS();
+		}
+	}
+
 	struct event_t {
 		int event;
 		int value;
@@ -441,6 +471,8 @@ private:
 	bool				gyroEnabled;
 	float				wheelTime;
 	Uint64				lastPollNs = 0;
+	Uint64				lastUsedNs = 0;
+	sdGamepadRumble		rumble;
 	// the menu cursor, kept in floats between frames (SDL_GetMouseState rounds)
 	float				cursorX = 0.0f;
 	float				cursorY = 0.0f;
@@ -548,10 +580,30 @@ public:
 		}
 	}
 
+	void Rumble( float low, float high, int msec ) {
+		for ( int i = 0; i < SDL_GAMEPAD_SLOTS; i++ ) {
+			if ( slots[ i ] != NULL ) {
+				slots[ i ]->Rumble( low, high, msec );
+			}
+		}
+	}
+
 private:
 	int					apiIndex;
 	sdSDLGamepad*		slots[ SDL_GAMEPAD_SLOTS ];
 };
+
+// the game's feedback comes as a command, so the interface between engine and game stays as it was
+void GamepadRumble_f( const idCmdArgs& args ) {
+	if ( args.Argc() != 4 ) {
+		common->Printf( "usage: gamepadRumble <low motor 0-1> <high motor 0-1> <milliseconds>\n" );
+		return;
+	}
+	if ( sdlGamepadAPI != NULL ) {
+		sdlGamepadAPI->Rumble( static_cast< float >( atof( args.Argv( 1 ) ) ), static_cast< float >( atof( args.Argv( 2 ) ) ),
+			idMath::ClampInt( 0, 5000, atoi( args.Argv( 3 ) ) ) );
+	}
+}
 
 } // namespace
 
@@ -563,6 +615,7 @@ sdControllerAPI* Sys_CreateSDLGamepadAPI( int apiIndex ) {
 	sdControllerAPISDL* api = new sdControllerAPISDL;
 	sdlGamepadAPI = api;
 	api->Init( apiIndex );
+	cmdSystem->AddCommand( "gamepadRumble", GamepadRumble_f, CMD_FL_SYSTEM, "vibrates the gamepad in use" );
 	return api;
 }
 

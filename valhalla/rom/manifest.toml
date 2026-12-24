@@ -29,6 +29,14 @@ max_size = [3840, 2160]
 rollback = false
 savestates = false
 
+[input]
+rumble = true
+motion = true
+text = true
+
+[host]
+wants = ["prefs"]
+
 [saves]
 max_mb = 1024
 

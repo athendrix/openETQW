@@ -5,6 +5,8 @@
 
 #include <stdint.h>
 
+#include "vh_match.h"
+
 /*
 vh_session.cpp is compiled once per ROM module, for its place in a Valhalla session:
 
@@ -35,6 +37,12 @@ vhSession_t	VH_Session( void );
 // the next packet, whichever peer it is from; a client names the port it reads
 bool		VH_SessionReceive( vhPeer_t& peer, void* data, int& size, int maxSize );
 void		VH_SessionSend( const vhPeer_t& peer, const void* data, int size );
+
+// the seat this module's player sits in
+int			VH_SessionSeat( void );
+// the host's settings for the match; false if this module is not a session's server
+bool		VH_SessionMatch( vhMatch_t& match );
+bool		VH_SessionMatchChanged( void );
 
 // vh_main.cpp: what the entry points run
 void		VH_Init( void );
