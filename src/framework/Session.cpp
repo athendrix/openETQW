@@ -266,7 +266,9 @@ void idSessionLocal::PacifierUpdate() {
 	}
 	lastPacifierTime = now;
 	Sys_GenerateEvents();
+#if !defined( __wasi__ )	// Valhalla shows a frame when its call returns, after the load: nobody would see this one
 	UpdateScreen( true );
+#endif
 	idAsyncNetwork::client.PacifierUpdate();
 	idAsyncNetwork::server.PacifierUpdate();
 	if ( game != NULL ) {

@@ -15,7 +15,7 @@ file**: it contains the retail game.
 | Start-up and main menu with the retail game | reported working |
 | Menu text, the player's name from Valhalla | checked by `test_render.sh`, not yet seen with the retail game |
 | A map, terrain, effects, sound | built, **not yet run with the retail game** |
-| Map loading | Valhalla stops a call after 10 seconds of CPU time; not yet measured |
+| Map loading | from the menu it can take more than the 10 seconds Valhalla gives a frame, and is stopped; at start-up it has 60 |
 | Server and client halves, for Valhalla's lobbies | packets between them checked by `test_session.sh`; **no match yet**, see below |
 | Ray tracing, intro movies in Bink, Discord | left out |
 
@@ -45,6 +45,13 @@ A `valhalla.txt` there does it. The words in it are added to the command line, f
 
 ```bash
 touch /path/to/etqw/valhalla.txt
+```
+
+A map that loads too slowly from the menu can be loaded at start-up instead, with this in
+`valhalla.txt`:
+
+```
++set bot_minClients 8 +spawnServer valley
 ```
 
 ```bash
