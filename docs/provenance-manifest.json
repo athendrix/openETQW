@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "totalFiles": 5760,
+  "totalFiles": 5763,
   "counts": {
     "SDK": 1070,
     "Doom3_GPL": 309,
@@ -9,7 +9,7 @@
     "Reconstruction_original": 394
   },
   "postSplitCounts": {
-    "Reconstruction_original": 437,
+    "Reconstruction_original": 440,
     "ThirdParty": 41,
     "Retail_asset": 4,
     "Doom3_GPL": 2,
@@ -17,7 +17,7 @@
   },
   "postSplitAsOf": {
     "openETQW": "the commit that last changed this manifest",
-    "openETQW-game": "73db169f8bf6fca74925c9f4c34d7eabd1a6d604"
+    "openETQW-game": "eea760cde679a74d708939ad2c2468b235955217"
   },
   "files": [
     {
@@ -50167,11 +50167,23 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "923874fcad80d2adae283b28fc0ee6da59c341c3f9314cf2c08ab4bc0bde47cd",
-      "canonicalSha256": "923874fcad80d2adae283b28fc0ee6da59c341c3f9314cf2c08ab4bc0bde47cd",
-      "bytes": 12959,
+      "rawSha256": "d83208a2c04ffb5b41306c1801063c3d993a3cf428b6c821ec71b433ed0a5877",
+      "canonicalSha256": "d83208a2c04ffb5b41306c1801063c3d993a3cf428b6c821ec71b433ed0a5877",
+      "bytes": 14099,
       "addedAfterSplit": true,
       "addedIn": "04ca4a07cc1919a958cca7fdb2e5cb446f0a1005",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
+      "path": "src/sys/valhalla/vh_name.h",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "e20a8a6c02aaf27d5fd649df6b66d3c3a4259141ee6fd44848ad09fed561ea5a",
+      "canonicalSha256": "e20a8a6c02aaf27d5fd649df6b66d3c3a4259141ee6fd44848ad09fed561ea5a",
+      "bytes": 1338,
+      "addedAfterSplit": true,
+      "addedIn": "fba6f91f1ead0207722a2216efa8a27cc8fd1017",
       "spdx": "GPL-3.0-or-later"
     },
     {
@@ -50203,9 +50215,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "1aacbb0a97332ed7c48cde29565d1c23068d2acc3651d03c488c62ac6fe999bb",
-      "canonicalSha256": "1aacbb0a97332ed7c48cde29565d1c23068d2acc3651d03c488c62ac6fe999bb",
-      "bytes": 4685,
+      "rawSha256": "3d3b46ba474577a43f439995133943f1cc7e2c54fab4188a13a82daee9b41c27",
+      "canonicalSha256": "3d3b46ba474577a43f439995133943f1cc7e2c54fab4188a13a82daee9b41c27",
+      "bytes": 5381,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
       "spdx": "GPL-3.0-or-later"
@@ -50661,6 +50673,18 @@
       "spdx": "GPL-3.0-or-later"
     },
     {
+      "path": "tests/ValhallaTextTest.cpp",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "b94b8baed6f2afa0d93c57452c4d340baa44d23a4b8e467743c397b62ed492bf",
+      "canonicalSha256": "b94b8baed6f2afa0d93c57452c4d340baa44d23a4b8e467743c397b62ed492bf",
+      "bytes": 2222,
+      "addedAfterSplit": true,
+      "addedIn": "fba6f91f1ead0207722a2216efa8a27cc8fd1017",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
       "path": "tests/VideoModeAvailabilityTest.cpp",
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
@@ -50737,9 +50761,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "2af74eed060f96c9ede9d42d70fcc317e5cdb86cd8ca3faef7a817cd87107a48",
-      "canonicalSha256": "2af74eed060f96c9ede9d42d70fcc317e5cdb86cd8ca3faef7a817cd87107a48",
-      "bytes": 71023,
+      "rawSha256": "400f365c1ab25263890a9b72cb2ca37ed921a7e1b6de4f8cf97961435ad1f5b6",
+      "canonicalSha256": "400f365c1ab25263890a9b72cb2ca37ed921a7e1b6de4f8cf97961435ad1f5b6",
+      "bytes": 71394,
       "addedAfterSplit": true,
       "addedIn": "6d2d7ad17940a0786591618b2c4cc84702748ad3",
       "spdx": "GPL-3.0-or-later"
@@ -52441,8 +52465,8 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "beabeb61b06871df26aa42ac0790c2e8e15aa94a1c1cb1dcb24dc11b99e6536d",
-      "canonicalSha256": "beabeb61b06871df26aa42ac0790c2e8e15aa94a1c1cb1dcb24dc11b99e6536d",
+      "rawSha256": "c3ecbf3d29e6bbc32f78bc07cdc5856704efc76be6238d5dcd33a842dff68513",
+      "canonicalSha256": "c3ecbf3d29e6bbc32f78bc07cdc5856704efc76be6238d5dcd33a842dff68513",
       "bytes": 41,
       "addedAfterSplit": true,
       "addedIn": "ffcfc21605ab1641b5c8238800d6150e06192419",
@@ -52729,9 +52753,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "fd79b560ee340239325353369064a704898b12c67c562391a317d78824f4ec22",
-      "canonicalSha256": "fd79b560ee340239325353369064a704898b12c67c562391a317d78824f4ec22",
-      "bytes": 3195,
+      "rawSha256": "ba4247f1332d74ec038d361524d84097ecb4dae7a946dda0c085a14cefb909ab",
+      "canonicalSha256": "ba4247f1332d74ec038d361524d84097ecb4dae7a946dda0c085a14cefb909ab",
+      "bytes": 3360,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
       "spdx": null
@@ -52861,9 +52885,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "ad9a06607673e73ea134f3c6a73c1b73b59eca8680d1daecbf9007513a5c5537",
-      "canonicalSha256": "ad9a06607673e73ea134f3c6a73c1b73b59eca8680d1daecbf9007513a5c5537",
-      "bytes": 3911,
+      "rawSha256": "5bff99060ed0a42b08b7c033c827f31282ffb6e628626e948a074d7e6f1244c6",
+      "canonicalSha256": "5bff99060ed0a42b08b7c033c827f31282ffb6e628626e948a074d7e6f1244c6",
+      "bytes": 4226,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
       "spdx": "GPL-3.0-or-later"
@@ -53154,6 +53178,18 @@
       "bytes": 1287,
       "addedAfterSplit": true,
       "addedIn": "73db169f8bf6fca74925c9f4c34d7eabd1a6d604",
+      "spdx": "MIT"
+    },
+    {
+      "path": "src/idlib/text/PrintfFormat.h",
+      "tier": "Reconstruction_original",
+      "license": "MIT",
+      "targetRepo": "openETQW-game",
+      "rawSha256": "fba1a858f96e02facaea07078df260fe3bcdc0b2a798985c5e185546a3370823",
+      "canonicalSha256": "fba1a858f96e02facaea07078df260fe3bcdc0b2a798985c5e185546a3370823",
+      "bytes": 1506,
+      "addedAfterSplit": true,
+      "addedIn": "eea760cde679a74d708939ad2c2468b235955217",
       "spdx": "MIT"
     },
     {
