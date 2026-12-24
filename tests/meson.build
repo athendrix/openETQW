@@ -253,6 +253,15 @@ valhalla_text_test = executable(
 )
 test('valhalla-text', valhalla_text_test, suite: 'unit', timeout: 30)
 
+# 5a1c. The engine's packets inside a Valhalla session's messages.
+valhalla_packets_test = executable(
+  'openetqw-valhalla-packets-test',
+  files('ValhallaPacketsTest.cpp'),
+  include_directories: [include_directories('../src/sys/valhalla')],
+  install: false,
+)
+test('valhalla-packets', valhalla_packets_test, suite: 'unit', timeout: 60)
+
 # 5a2. SDL text input: typed text (UTF-8) and Backspace, Tab, Enter and Ctrl+letters
 #      reach edit fields as SE_CHAR; the SDL clients could not type or erase in a name box
 text_input_char_test = executable(

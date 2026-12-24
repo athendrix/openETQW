@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Networking of a Valhalla ROM. A ROM has no sockets: playing together goes through
-// Valhalla's sessions, which the single-module ROM does not use. A listen server's own
-// player talks to it in memory (idAsyncServer's local client), so singleplayer with
-// bots needs nothing from here; a port opens, sends nowhere and receives nothing.
+// Networking of a Valhalla ROM. A ROM has no sockets: the server and the players of a
+// session reach each other through Valhalla (vh_session.h), under made-up addresses.
+// A ROM of one module has nobody to reach: a listen server's own player talks to it in
+// memory (idAsyncServer's local client), and a port sends nowhere and receives nothing.
 
 #include "../../framework/precompiled.h"
 #pragma hdrstop
@@ -13,6 +13,7 @@
 #include "../NetAddress.h"
 #include "../../sdnet/Dht.h"
 #include "vh_public.h"
+#include "vh_session.h"
 
 idCVar net_ip( "net_ip", "localhost", CVAR_SYSTEM, "local IP address" );
 idCVar net_port( "net_port", "0", CVAR_SYSTEM | CVAR_INTEGER, "local IP port number" );
@@ -47,20 +48,63 @@ bool idPort::InitForPort( int portNumber ) {
 	return true;
 }
 
-bool idPort::GetPacket( netadr_t&, void*, int& size, int ) {
-	size = 0;
-	return false;
+/*
+Made-up addresses. The first two bytes mark a session; then come, for a player, how many
+players had the seat (so the server sees a newcomer as another machine) and the seat, with
+that player's own port; for the server, 0 and SERVER_HOST.
+*/
+static const byte SERVER_HOST = 255;
+static_assert( VH_SESSION_SEATS < SERVER_HOST, "a seat has the server's address" );
+
+netadr_t VH_ServerAddress( void ) {
+	netadr_t address;
+	memset( &address, 0, sizeof( address ) );
+	address.type = NA_IP;
+	address.ip[ 0 ] = 10;
+	address.ip[ 1 ] = 86;
+	address.ip[ 3 ] = SERVER_HOST;
+	address.port = PORT_SERVER;
+	return address;
 }
 
-bool idPort::GetPacketBlocking( netadr_t&, void*, int& size, int, int timeout ) {
+bool idPort::GetPacket( netadr_t& from, void* data, int& size, int maxSize ) {
 	size = 0;
+	vhPeer_t peer = { 0, 0, bound_to.port };
+	if ( netSocket == 0 || !VH_SessionReceive( peer, data, size, maxSize ) ) {
+		return false;
+	}
+	from = VH_ServerAddress();
+	if ( VH_Session() == VH_SESSION_IS_SERVER ) {
+		from.ip[ 2 ] = static_cast< byte >( peer.generation );
+		from.ip[ 3 ] = static_cast< byte >( peer.seat );
+		from.port = peer.port;
+	}
+	packetsRead++;
+	bytesRead += size;
+	return true;
+}
+
+bool idPort::GetPacketBlocking( netadr_t& from, void* data, int& size, int maxSize, int timeout ) {
+	// what comes in meanwhile can only be read in the next call
+	if ( GetPacket( from, data, size, maxSize ) ) {
+		return true;
+	}
 	Sys_Sleep( timeout );
 	return false;
 }
 
-void idPort::SendPacket( const netadr_t, const void*, int size ) {
+void idPort::SendPacket( const netadr_t to, const void* data, int size ) {
 	packetsWritten++;
 	bytesWritten += size;
+	if ( netSocket == 0 || silent || to.type != NA_IP || to.ip[ 0 ] != 10 || to.ip[ 1 ] != 86 ) {
+		return;
+	}
+	const bool toServer = to.ip[ 3 ] == SERVER_HOST;
+	if ( VH_Session() == VH_SESSION_IS_SERVER && !toServer ) {
+		VH_SessionSend( { to.ip[ 3 ], to.ip[ 2 ], to.port }, data, size );
+	} else if ( VH_Session() == VH_SESSION_IS_CLIENT && toServer ) {
+		VH_SessionSend( { 0, 0, bound_to.port }, data, size );
+	}
 }
 
 bool Sys_StringToNetAdr( const char* s, netadr_t* a, bool ) {

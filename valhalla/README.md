@@ -16,7 +16,7 @@ file**: it contains the retail game.
 | Menu text, the player's name from Valhalla | checked by `test_render.sh`, not yet seen with the retail game |
 | A map, terrain, effects, sound | built, **not yet run with the retail game** |
 | Map loading | Valhalla stops a call after 10 seconds of CPU time; not yet measured |
-| Multiplayer | not possible yet: a ROM has no sockets |
+| Server and client halves, for Valhalla's lobbies | packets between them checked by `test_session.sh`; **no match yet**, see below |
 | Ray tracing, intro movies in Bink, Discord | left out |
 
 ## Building
@@ -66,8 +66,35 @@ retail models need it too has to be seen in the game: compare a map with
 `+set r_vkShadowFlipFaces 1` in `valhalla.txt` and without. On the desktop also set
 `r_rayTracing 0`, since ray-traced shadows don't use these volumes.
 
+`test_session.sh` needs no retail data either. It runs both halves with two players and sends
+packets from each to the server and back:
+
+```bash
+valhalla/build.sh openetqw_session_server openetqw_session_client
+```
+
+```bash
+VALHALLA_CLI=/path/to/valhalla valhalla/test_session.sh
+```
+
 `openetqw_ded` with `rom-headless/` is the dedicated server's code without a picture, for
 testing start-up.
+
+## Two halves
+
+The aim is a ROM of two modules (`rom-session/`): `openetqw_session_server`, the game's logic
+without picture, sound or input, which runs on the host's device; and
+`openetqw_session_client`, one per player. Valhalla's lobby then brings the players together
+and shows the match's settings, alone or with others, and the server browser is not needed.
+
+- The server half is the dedicated server's code; the engine's packets reach it through
+  Valhalla (`vh_session.cpp`, `vh_packets.h`), so the game's own network code is unchanged.
+- The server starts the engine and the game module, up to the first retail file it needs.
+- **What is missing:** a Valhalla server can read only its ROM's `server/` folder, not the
+  bound game. After that: the client joining by itself, the lobby's settings, and players'
+  names.
+
+`openetqw_client`, the single module that `pack.sh` packs, stays the playable build until then.
 
 ## How it works
 

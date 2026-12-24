@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// A module's entry points and its end of a Valhalla session (vh_session.h).
+
+#include <valhalla.h>
+
+#include "vh_packets.h"
+#include "vh_session.h"
+
+#if defined( VH_SESSION_SERVER )
+
+namespace {
+
+struct seat_t {
+	bool				active = false;
+	int					generation = 0;
+	vhPacketSender		sender;
+	vhPacketReceiver	receiver;
+};
+seat_t seats[ VH_SESSION_SEATS ];
+int nextSeat = 0;		// whose packets are read first: takes turns
+
+void ReadCommands( void ) {
+	for ( int i = 0; i < VH_SESSION_SEATS; i++ ) {
+		seat_t& seat = seats[ i ];
+		const bool active = vh_player_active( i ) == 1;
+		const int generation = active ? vh_player_generation( i ) : seat.generation;
+		if ( active != seat.active || generation != seat.generation ) {
+			seat = seat_t();
+			seat.active = active;
+			seat.generation = generation;
+		}
+		if ( !active ) {
+			continue;
+		}
+		uint8_t message[ VH_MESSAGE_SIZE ];
+		const int size = vh_command( i, message, sizeof( message ) );
+		if ( size > 0 && size <= VH_MESSAGE_SIZE ) {
+			seat.receiver.Message( message, size );
+		}
+	}
+}
+
+void SendEvents( void ) {
+	for ( int i = 0; i < VH_SESSION_SEATS; i++ ) {
+		seat_t& seat = seats[ i ];
+		uint8_t message[ VH_MESSAGE_SIZE ];
+		for ( int sent = 0; seat.active && sent < 32; sent++ ) {	// each seat's share of a tick
+			const size_t size = seat.sender.Message( message );
+			if ( size == 0 ) {
+				break;
+			}
+			if ( vh_event_try_send( i, message, size ) != 0 ) {
+				seat.sender.Repeat();
+				break;
+			}
+		}
+	}
+}
+
+} // namespace
+
+vhSession_t VH_Session( void ) {
+	return VH_SESSION_IS_SERVER;
+}
+
+bool VH_SessionReceive( vhPeer_t& peer, void* data, int& size, int maxSize ) {
+	for ( int i = 0; i < VH_SESSION_SEATS; i++ ) {
+		const int index = ( nextSeat + i ) % VH_SESSION_SEATS;
+		vhPacket_t packet;
+		while ( seats[ index ].receiver.Pop( packet ) ) {
+			if ( static_cast< int >( packet.data.size() ) > maxSize ) {
+				continue;
+			}
+			peer.seat = index;
+			peer.generation = seats[ index ].generation & 0xff;
+			peer.port = packet.port;
+			size = static_cast< int >( packet.data.size() );
+			memcpy( data, packet.data.data(), size );
+			nextSeat = ( index + 1 ) % VH_SESSION_SEATS;
+			return true;
+		}
+	}
+	return false;
+}
+
+void VH_SessionSend( const vhPeer_t& peer, const void* data, int size ) {
+	if ( peer.seat < 0 || peer.seat >= VH_SESSION_SEATS || size <= 0 ) {
+		return;
+	}
+	seat_t& seat = seats[ peer.seat ];
+	if ( seat.active && ( seat.generation & 0xff ) == peer.generation ) {
+		seat.sender.Push( peer.port, data, size );
+	}
+}
+
+extern "C" VH_EXPORT( valhalla_server_init ) void valhalla_server_init( void ) {
+	VH_Init();
+}
+
+extern "C" VH_EXPORT( valhalla_server_tick ) void valhalla_server_tick( void ) {
+	ReadCommands();
+	VH_Update();
+	SendEvents();
+}
+
+#else
+
+#if defined( VH_SESSION_CLIENT )
+
+namespace {
+vhPacketSender sender;
+vhPacketReceiver receiver;
+uint16_t gamePort = 0;		// the port that talks to the server; the browser's must not read its packets
+}
+
+vhSession_t VH_Session( void ) {
+	return VH_SESSION_IS_CLIENT;
+}
+
+bool VH_SessionReceive( vhPeer_t& peer, void* data, int& size, int maxSize ) {
+	vhPacket_t packet;
+	while ( peer.port == gamePort && receiver.Pop( packet ) ) {
+		if ( packet.port != peer.port || static_cast< int >( packet.data.size() ) > maxSize ) {
+			continue;
+		}
+		size = static_cast< int >( packet.data.size() );
+		memcpy( data, packet.data.data(), size );
+		return true;
+	}
+	return false;
+}
+
+void VH_SessionSend( const vhPeer_t& peer, const void* data, int size ) {
+	if ( size > 0 ) {
+		gamePort = peer.port;
+		sender.Push( peer.port, data, size );
+	}
+}
+
+#else
+
+vhSession_t VH_Session( void ) {
+	return VH_SESSION_NONE;
+}
+
+bool VH_SessionReceive( vhPeer_t&, void*, int&, int ) {
+	return false;
+}
+
+void VH_SessionSend( const vhPeer_t&, const void*, int ) {
+}
+
+#endif
+
+extern "C" VH_EXPORT( valhalla_init ) void valhalla_init( void ) {
+	VH_Init();
+}
+
+extern "C" VH_EXPORT( valhalla_update ) void valhalla_update( void ) {
+#if defined( VH_SESSION_CLIENT )
+	uint8_t message[ VH_MESSAGE_SIZE ];
+	int size;
+	while ( ( size = vh_event_recv( message, sizeof( message ) ) ) >= 0 ) {
+		if ( size <= VH_MESSAGE_SIZE ) {
+			receiver.Message( message, size );
+		}
+	}
+#endif
+	VH_Update();
+#if defined( VH_SESSION_CLIENT )
+	const size_t length = sender.Message( message );	// what the last frame sent
+	if ( length > 0 ) {
+		vh_command_send( message, length );
+	}
+#endif
+}
+
+extern "C" VH_EXPORT( valhalla_render ) void valhalla_render( void ) {
+#if defined( VH_HEADLESS )
+	// a server on its own has no picture: a black frame, so the host has one to show
+	static uint32_t black[ 64 * 36 ];
+	for ( int i = 0; i < 64 * 36; i++ ) {
+		black[ i ] = 0xff000000u;
+	}
+	vh_fb_present( black, 64, 36 );
+#else
+	VH_Render();
+#endif
+}
+
+#endif

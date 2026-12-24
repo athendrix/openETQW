@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "totalFiles": 5763,
+  "totalFiles": 5769,
   "counts": {
     "SDK": 1070,
     "Doom3_GPL": 309,
@@ -9,7 +9,7 @@
     "Reconstruction_original": 394
   },
   "postSplitCounts": {
-    "Reconstruction_original": 440,
+    "Reconstruction_original": 446,
     "ThirdParty": 41,
     "Retail_asset": 4,
     "Doom3_GPL": 2,
@@ -50167,9 +50167,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "d83208a2c04ffb5b41306c1801063c3d993a3cf428b6c821ec71b433ed0a5877",
-      "canonicalSha256": "d83208a2c04ffb5b41306c1801063c3d993a3cf428b6c821ec71b433ed0a5877",
-      "bytes": 14099,
+      "rawSha256": "c534e0ee62e11f9497ded55472d737423286d7b74b15c3d382d6843fd48e560e",
+      "canonicalSha256": "c534e0ee62e11f9497ded55472d737423286d7b74b15c3d382d6843fd48e560e",
+      "bytes": 16102,
       "addedAfterSplit": true,
       "addedIn": "04ca4a07cc1919a958cca7fdb2e5cb446f0a1005",
       "spdx": "GPL-3.0-or-later"
@@ -50191,11 +50191,23 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "c13ca2436a44ef04ed4884a492399bc5f01bde0e5b87ba507ba612be049bcf00",
-      "canonicalSha256": "c13ca2436a44ef04ed4884a492399bc5f01bde0e5b87ba507ba612be049bcf00",
-      "bytes": 5792,
+      "rawSha256": "434546b9faf9f8a75630085ce54773bf7d091c559246a67970b397c2c010d06b",
+      "canonicalSha256": "434546b9faf9f8a75630085ce54773bf7d091c559246a67970b397c2c010d06b",
+      "bytes": 7329,
       "addedAfterSplit": true,
       "addedIn": "04ca4a07cc1919a958cca7fdb2e5cb446f0a1005",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
+      "path": "src/sys/valhalla/vh_packets.h",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "5723daa98e91647c7b85ea8d6858d1b67aac3d60ac549c3d367378f31c95457c",
+      "canonicalSha256": "5723daa98e91647c7b85ea8d6858d1b67aac3d60ac549c3d367378f31c95457c",
+      "bytes": 5773,
+      "addedAfterSplit": true,
+      "addedIn": "2e5c66c716aeacd002337c65af18d1d30be48531",
       "spdx": "GPL-3.0-or-later"
     },
     {
@@ -50203,9 +50215,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "0c59ca779f3f9c7ea0726ec08bc44089b10a63f4d53643b80e9d5f39682c1015",
-      "canonicalSha256": "0c59ca779f3f9c7ea0726ec08bc44089b10a63f4d53643b80e9d5f39682c1015",
-      "bytes": 2086,
+      "rawSha256": "7c626b6bb2701369955c004d61571e9972619cc6ddb32a40fbbacba6ddd497f0",
+      "canonicalSha256": "7c626b6bb2701369955c004d61571e9972619cc6ddb32a40fbbacba6ddd497f0",
+      "bytes": 2379,
       "addedAfterSplit": true,
       "addedIn": "04ca4a07cc1919a958cca7fdb2e5cb446f0a1005",
       "spdx": "GPL-3.0-or-later"
@@ -50232,6 +50244,30 @@
       "bytes": 11575,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
+      "path": "src/sys/valhalla/vh_session.cpp",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "d51ea217df84fd151e99685a983b24ea49114eea5ee3510491af207241549131",
+      "canonicalSha256": "d51ea217df84fd151e99685a983b24ea49114eea5ee3510491af207241549131",
+      "bytes": 4764,
+      "addedAfterSplit": true,
+      "addedIn": "2e5c66c716aeacd002337c65af18d1d30be48531",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
+      "path": "src/sys/valhalla/vh_session.h",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "af6af849588fe903aafc11c3e17a960e32c37fd04c0181808deb8a1f5107e6df",
+      "canonicalSha256": "af6af849588fe903aafc11c3e17a960e32c37fd04c0181808deb8a1f5107e6df",
+      "bytes": 1386,
+      "addedAfterSplit": true,
+      "addedIn": "2e5c66c716aeacd002337c65af18d1d30be48531",
       "spdx": "GPL-3.0-or-later"
     },
     {
@@ -50673,6 +50709,18 @@
       "spdx": "GPL-3.0-or-later"
     },
     {
+      "path": "tests/ValhallaPacketsTest.cpp",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "fd9dc2aad52e8b746d4fd506a9119910c51231127eb6a916a25cab2598e939b6",
+      "canonicalSha256": "fd9dc2aad52e8b746d4fd506a9119910c51231127eb6a916a25cab2598e939b6",
+      "bytes": 5044,
+      "addedAfterSplit": true,
+      "addedIn": "2e5c66c716aeacd002337c65af18d1d30be48531",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
       "path": "tests/ValhallaTextTest.cpp",
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
@@ -50761,9 +50809,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "400f365c1ab25263890a9b72cb2ca37ed921a7e1b6de4f8cf97961435ad1f5b6",
-      "canonicalSha256": "400f365c1ab25263890a9b72cb2ca37ed921a7e1b6de4f8cf97961435ad1f5b6",
-      "bytes": 71394,
+      "rawSha256": "1437e0ada2cd9ac6d18942c50f1fef8eef32c68e7f08d5ce578ae9d66fd102c6",
+      "canonicalSha256": "1437e0ada2cd9ac6d18942c50f1fef8eef32c68e7f08d5ce578ae9d66fd102c6",
+      "bytes": 71735,
       "addedAfterSplit": true,
       "addedIn": "6d2d7ad17940a0786591618b2c4cc84702748ad3",
       "spdx": "GPL-3.0-or-later"
@@ -52741,9 +52789,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "ccd719c845ff703be79d4e5dd70f82ece032a79c86feba05f5b21240149a21cc",
-      "canonicalSha256": "ccd719c845ff703be79d4e5dd70f82ece032a79c86feba05f5b21240149a21cc",
-      "bytes": 9340,
+      "rawSha256": "5815dde90c239adf2a02967f99a58c8e554868872314b67ef086066c915ccac6",
+      "canonicalSha256": "5815dde90c239adf2a02967f99a58c8e554868872314b67ef086066c915ccac6",
+      "bytes": 9702,
       "addedAfterSplit": true,
       "addedIn": "04ca4a07cc1919a958cca7fdb2e5cb446f0a1005",
       "spdx": "GPL-3.0-or-later"
@@ -52753,9 +52801,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "ba4247f1332d74ec038d361524d84097ecb4dae7a946dda0c085a14cefb909ab",
-      "canonicalSha256": "ba4247f1332d74ec038d361524d84097ecb4dae7a946dda0c085a14cefb909ab",
-      "bytes": 3360,
+      "rawSha256": "ff59ea6a3ca5d9ec73de0d7cdd9476ee3e8575649ccd2b1be3456414d1934324",
+      "canonicalSha256": "ff59ea6a3ca5d9ec73de0d7cdd9476ee3e8575649ccd2b1be3456414d1934324",
+      "bytes": 4646,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
       "spdx": null
@@ -52833,6 +52881,18 @@
       "spdx": null
     },
     {
+      "path": "valhalla/rom-session/manifest.toml",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "a1e1ca3820ac3dc6df462a22075fed215d9608fca629adc929419c2d689e7a93",
+      "canonicalSha256": "a1e1ca3820ac3dc6df462a22075fed215d9608fca629adc929419c2d689e7a93",
+      "bytes": 939,
+      "addedAfterSplit": true,
+      "addedIn": "2e5c66c716aeacd002337c65af18d1d30be48531",
+      "spdx": null
+    },
+    {
       "path": "valhalla/rom/manifest.toml",
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
@@ -52890,6 +52950,18 @@
       "bytes": 4226,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
+      "path": "valhalla/test_session.sh",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "132a126f53cb6a1f88960546def62ed6f53eafb63afbb6e655a3595cf05fb86a",
+      "canonicalSha256": "132a126f53cb6a1f88960546def62ed6f53eafb63afbb6e655a3595cf05fb86a",
+      "bytes": 1751,
+      "addedAfterSplit": true,
+      "addedIn": "2e5c66c716aeacd002337c65af18d1d30be48531",
       "spdx": "GPL-3.0-or-later"
     },
     {

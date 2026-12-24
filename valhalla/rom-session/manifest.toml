@@ -1,0 +1,41 @@
+# openETQW in two halves: the server runs the match on the host's device, each player's
+# client draws it. Not playable yet (valhalla/README.md); test_session.sh runs it.
+[rom]
+id = "org.openetqw.session"
+name = "openETQW (session)"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+abi = "0.1"
+description = "Enemy Territory: QUAKE Wars engine. Needs the retail game's files."
+
+[requirements]
+memory_max_mb = 4096
+graphics = "webgpu"
+inputs = ["gamepad", "keyboard", "pointer"]
+tick_hz = 60
+
+[requirements.webgpu]
+memory_mb = 2048
+max_objects = 262144
+
+[display]
+# src/sys/valhalla/vh_public.h repeats this size (VH_LOGICAL_WIDTH, VH_LOGICAL_HEIGHT)
+logical_size = [1280, 720]
+scaling = "adaptive"
+min_size = [640, 360]
+max_size = [3840, 2160]
+
+[features]
+rollback = false
+savestates = false
+max_players = 32
+
+[saves]
+max_mb = 1024
+
+[session]
+server = "server.wasm"
+client = "client.wasm"
+placement = "host"
+command_max = 1024
+view_max = 16

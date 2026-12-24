@@ -16,6 +16,7 @@
 #include "sys_local.h"
 #include "vh_name.h"
 #include "vh_public.h"
+#include "vh_session.h"
 #if !defined( ID_DEDICATED )
 #include "../../renderer/megatexture/megatexturetileloader.h"
 #endif
@@ -64,11 +65,15 @@ void SetHostTime( hostClock_t& clock, uint64_t hostNs ) {
 
 void SampleHostTime( void ) {
 	uint64_t ns = 0;
+#if !defined( ID_DEDICATED )	// a server has no picture, and may not ask
 	if ( vh_phase == VH_PHASE_RENDER ) {
 		uint32_t refresh = 0;
 		vh_render_time( &ns, &refresh );
 		SetHostTime( pictureClock, ns );
-	} else if ( !pictureClock.started ) {	// a client's frames follow the picture's clock alone
+		return;
+	}
+#endif
+	if ( !pictureClock.started ) {	// a client's frames follow the picture's clock alone
 		struct timespec ts;
 		clock_gettime( CLOCK_MONOTONIC, &ts );
 		ns = static_cast< uint64_t >( ts.tv_sec ) * 1000000000ull + ts.tv_nsec;
@@ -138,7 +143,7 @@ void AddWords( const char* text ) {
 
 void BuildCommandLine( void ) {
 	AddWords( "+set fs_basepath " VH_ROOT_DATA " +set fs_cdpath " VH_ROOT_ENGINE " +set fs_savepath " VH_ROOT_SAVE );
-	FILE* f = fopen( VH_ROOT_DATA "/valhalla.txt", "rb" );
+	FILE* f = fopen( VH_Session() == VH_SESSION_IS_SERVER ? VH_ROOT_SERVER "/valhalla.txt" : VH_ROOT_DATA "/valhalla.txt", "rb" );
 	if ( f != NULL ) {
 		char text[ 4096 ];
 		const size_t length = fread( text, 1, sizeof( text ) - 1, f );
@@ -207,21 +212,95 @@ void RunFrame( void ) {
 /*
 ===============================================================================
 
-	Entry points
+	Session test
 
-The dedicated server runs in valhalla_update. The client runs its whole frame, game
-tics included, in valhalla_render: only there may a ROM draw, and the engine's own
+With the word "sessionTest" on the command line of both halves, no engine starts: the
+player's half sends packets of many sizes through an idPort, the server's sends them back,
+and what returns is compared (valhalla/test_session.sh).
+
+===============================================================================
+*/
+
+namespace {
+
+bool sessionTest = false;
+idPort testPort;
+
+const int TEST_SIZES[] = { 1, 17, 1012, 1013, 1400, 5000, 16384 };
+const int TEST_ROUNDS = 4;
+
+byte TestByte( int packet, int index ) {
+	return static_cast< byte >( packet * 31 + index * 7 + ( index >> 8 ) );
+}
+
+void SessionTestFrame( void ) {
+	static byte data[ 16384 ];
+	static int sent = 0, returned = 0, wrong = 0;
+	const int sizes = sizeof( TEST_SIZES ) / sizeof( TEST_SIZES[ 0 ] );
+	const int total = sizes * TEST_ROUNDS;
+	netadr_t from;
+	int size;
+
+	if ( VH_Session() == VH_SESSION_IS_SERVER ) {
+		while ( testPort.GetPacket( from, data, size, sizeof( data ) ) ) {
+			testPort.SendPacket( from, data, size );
+		}
+		return;
+	}
+	while ( testPort.GetPacket( from, data, size, sizeof( data ) ) ) {
+		bool same = Sys_CompareNetAdrBase( from, VH_ServerAddress() ) && size == TEST_SIZES[ returned % sizes ];
+		for ( int i = 0; same && i < size; i++ ) {
+			same = data[ i ] == TestByte( returned, i );
+		}
+		returned++;
+		wrong += same ? 0 : 1;
+		if ( returned == total ) {
+			Sys_Printf( "session test: %d of %d packets returned, %d wrong\n", returned, total, wrong );
+		}
+	}
+	if ( sent < total ) {
+		size = TEST_SIZES[ sent % sizes ];
+		for ( int i = 0; i < size; i++ ) {
+			data[ i ] = TestByte( sent, i );
+		}
+		testPort.SendPacket( VH_ServerAddress(), data, size );
+		sent++;
+	}
+}
+
+bool StartSessionTest( void ) {
+	for ( size_t i = 0; i < arguments.size(); i++ ) {
+		sessionTest |= arguments[ i ] == "sessionTest";
+	}
+	if ( sessionTest ) {
+		testPort.InitForPort( VH_Session() == VH_SESSION_IS_SERVER ? PORT_SERVER : PORT_ANY );
+	}
+	return sessionTest;
+}
+
+} // namespace
+
+/*
+===============================================================================
+
+	What the entry points (vh_session.cpp) run
+
+The dedicated server runs in VH_Update. The client runs its whole frame, game
+tics included, in VH_Render: only there may a ROM draw, and the engine's own
 timing decides which frames run a tic (com_unlockFPS), so nothing is lost at any
 refresh rate. The ROM is not a rollback ROM, so render may change state.
 
 ===============================================================================
 */
 
-extern "C" VH_EXPORT( valhalla_init ) void valhalla_init( void ) {
+void VH_Init( void ) {
 	vh_phase = VH_PHASE_INIT;
 	setlocale( LC_CTYPE, "C.UTF-8" );	// in "C" the wide printf functions stop at the first letter that is not ASCII
 	SampleHostTime();
 	BuildCommandLine();
+	if ( StartSessionTest() ) {
+		return;
+	}
 #if !defined( ID_DEDICATED )
 	SampleFrameSize();
 #endif
@@ -233,10 +312,14 @@ extern "C" VH_EXPORT( valhalla_init ) void valhalla_init( void ) {
 	LeaveIfAsked();
 }
 
-extern "C" VH_EXPORT( valhalla_update ) void valhalla_update( void ) {
+void VH_Update( void ) {
 	vh_phase = VH_PHASE_UPDATE;
 	LeaveIfAsked();
 	SampleHostTime();
+	if ( sessionTest ) {
+		SessionTestFrame();
+		return;
+	}
 #if defined( ID_DEDICATED )
 	RunFrame();
 	LeaveIfAsked();
@@ -245,19 +328,12 @@ extern "C" VH_EXPORT( valhalla_update ) void valhalla_update( void ) {
 #endif
 }
 
-extern "C" VH_EXPORT( valhalla_render ) void valhalla_render( void ) {
+void VH_Render( void ) {
 	vh_phase = VH_PHASE_RENDER;
-	if ( quitRequested ) {
+	if ( quitRequested || sessionTest ) {
 		return;
 	}
-#if defined( ID_DEDICATED )
-	// a server on its own has no picture: a black frame, so the host has one to show
-	static uint32_t black[ 64 * 36 ];
-	for ( int i = 0; i < 64 * 36; i++ ) {
-		black[ i ] = 0xff000000u;
-	}
-	vh_fb_present( black, 64, 36 );
-#else
+#if !defined( ID_DEDICATED )
 	SampleHostTime();
 	SampleFrameSize();
 	if ( renderTest ) {

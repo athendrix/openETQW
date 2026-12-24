@@ -147,19 +147,23 @@ add_custom_command( OUTPUT ${ISOLATED_LIST}
 	COMMAND_EXPAND_LISTS VERBATIM )
 add_custom_target( game_isolated DEPENDS ${ISOLATED_LIST} )
 
-function( openetqw_rom target engine )
-	add_executable( ${target} $<TARGET_OBJECTS:${engine}> $<TARGET_OBJECTS:idlib> )
+# place: the module's place in a session (src/sys/valhalla/vh_session.h)
+function( openetqw_rom target engine place )
+	add_executable( ${target} $<TARGET_OBJECTS:${engine}> $<TARGET_OBJECTS:idlib> ${ENGINE}/src/sys/valhalla/vh_session.cpp )
+	target_include_directories( ${target} PRIVATE ${VALHALLA_SDK_C} )
+	target_compile_definitions( ${target} PRIVATE ${place} )
 	add_dependencies( ${target} game_isolated )
 	set_target_properties( ${target} PROPERTIES SUFFIX ".wasm" LINK_DEPENDS ${ISOLATED_LIST} )
 	target_link_libraries( ${target} PRIVATE zlib ${ARGN} wasi-emulated-signal wasi-emulated-process-clocks
 		wasi-emulated-mman wasi-emulated-getpid unwind setjmp )
 	target_link_options( ${target} PRIVATE ${WASM_FLAGS} --no-wasm-opt -mexec-model=reactor -Wl,@${ISOLATED_LIST}
-		-Wl,--export=valhalla_init -Wl,--export=valhalla_update -Wl,--export=valhalla_render
 		-Wl,-z,stack-size=8388608 -Wl,--stack-first -Wl,--error-limit=0 )
 endfunction()
 
-openetqw_rom( openetqw_ded engine_ded )
+openetqw_rom( openetqw_ded engine_ded VH_HEADLESS )
+openetqw_rom( openetqw_session_server engine_ded VH_SESSION_SERVER )
 
 add_library( valhalla_webgpu STATIC ${VALHALLA_SDK_C}/valhalla_webgpu.c )
 target_include_directories( valhalla_webgpu PRIVATE ${VALHALLA_SDK_C} )
-openetqw_rom( openetqw_client engine_client oggvorbis theora valhalla_webgpu )
+openetqw_rom( openetqw_client engine_client VH_SINGLE_MODULE oggvorbis theora valhalla_webgpu )
+openetqw_rom( openetqw_session_client engine_client VH_SESSION_CLIENT oggvorbis theora valhalla_webgpu )

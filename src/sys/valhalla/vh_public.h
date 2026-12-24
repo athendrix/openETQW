@@ -12,10 +12,12 @@ guest ABI (valhalla.h) and WASI files:
   /assets   the player's copy of the game, bound to the engine ROM (fs_basepath)
   /engine   the engine's own content, base/vkprogs (fs_cdpath)
   /save     configs, logs and saves, in the ROM's writable save layer (fs_savepath)
+  /server   the only files a session's server can read so far
 
 vh_main.cpp   entry points, clock, printing, quitting, system information
 vh_files.cpp  folders and file lists, and the statically linked game module
-vh_net.cpp    idPort: no sockets (see the file)
+vh_net.cpp    idPort: no sockets, packets go through the session
+vh_session.cpp  the module's place in a session: its entry points, and the packets' way
 vh_glimp.cpp  the "window": Valhalla's display
 vh_sdl.cpp    keyboard, mouse and gamepad, as the SDL names the engine's input code uses
 vh_vulkan.cpp the Vulkan the renderer uses, on Valhalla's WebGPU
@@ -26,6 +28,7 @@ vh_sound.cpp  the mixer's output
 #define VH_ROOT_DATA	"/assets"
 #define VH_ROOT_ENGINE	"/engine"
 #define VH_ROOT_SAVE	"/save"
+#define VH_ROOT_SERVER	"/server"
 
 // which of Valhalla's calls is running: some imports trap outside their phase
 enum vhPhase_t {
@@ -48,6 +51,9 @@ SDL_Window* VH_Window( void );
 // vh_rendertest.cpp: a scene to draw when the game can't start, if asked for
 bool	VH_RenderTestWanted( void );
 void	VH_RenderTestFrame( void );
+
+// vh_net.cpp: where a client finds its session's server
+netadr_t VH_ServerAddress( void );
 
 // vh_sound.cpp: mixes as much sound as the host will take
 void	VH_SoundFrame( void );
