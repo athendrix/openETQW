@@ -1570,6 +1570,7 @@ void VKAPI_CALL UpdateDescriptorSets( VkDevice, uint32_t count, const VkWriteDes
 
 VkResult VKAPI_CALL CreateGraphicsPipelines( VkDevice, VkPipelineCache, uint32_t count, const VkGraphicsPipelineCreateInfo* infos,
 	const VkAllocationCallbacks*, VkPipeline* out ) {
+	VH_StillLoading();
 	for ( uint32_t n = 0; n < count; n++ ) {
 		const VkGraphicsPipelineCreateInfo& info = infos[ n ];
 		vhPipeline_t* p = new vhPipeline_t();

@@ -34,6 +34,9 @@ If you have questions concerning this license or the applicable additional terms
 #include "../renderer/Image.h"
 #include "../sys/sys_package.h"
 #include "RetailDiscovery.h"
+#if defined( __wasi__ )
+#include "../sys/valhalla/vh_public.h"
+#endif
 
 extern idCVar com_developer;
 
@@ -3876,6 +3879,9 @@ separate file or a ZIP file.
 ===========
 */
 idFile *idFileSystemLocal::OpenFileReadFlags( const char *relativePath, int searchFlags, pack_t **foundInPak, bool allowCopyFiles, const char* gamedir ) {
+#if defined( __wasi__ )
+	VH_StillLoading();
+#endif
 	searchpath_t *	search;
 	idStr			netpath;
 	pack_t *		pak;

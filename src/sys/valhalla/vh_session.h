@@ -44,6 +44,8 @@ int			VH_SessionSeat( void );
 bool		VH_SessionMatch( vhMatch_t& match );
 bool		VH_SessionMatchChanged( void );
 
+void		VH_StillLoading( void );
+
 // vh_main.cpp: what the entry points run
 void		VH_Init( void );
 void		VH_Update( void );

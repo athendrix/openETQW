@@ -31,6 +31,9 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "AsyncNetwork.h"
 #include "../../sound/SoundHardwareShutdown.h"
+#if defined( __wasi__ )
+#include "../../sys/valhalla/vh_public.h"
+#endif
 
 idAsyncServer		idAsyncNetwork::server;
 idAsyncClient		idAsyncNetwork::client;
@@ -232,6 +235,11 @@ idAsyncNetwork::SpawnServer_f
 ==================
 */
 void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
+#if defined( __wasi__ )
+	if ( VH_LoadNextFrame( args ) ) {
+		return;
+	}
+#endif
 
 	if(args.Argc() > 1) {
 		cvarSystem->SetCVarString("si_map", args.Argv(1));

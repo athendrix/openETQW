@@ -7,6 +7,9 @@
 
 #include "minizip/unzip.h"
 #include "minizip/unzip_internal.h"
+#if defined( __wasi__ )
+#include "../sys/valhalla/vh_public.h"
+#endif
 
 idFile_InZip::idFile_InZip( void ) {
 	name = "invalid";
@@ -23,6 +26,14 @@ idFile_InZip::~idFile_InZip( void ) {
 int idFile_InZip::Read( void* buffer, int len ) {
 	const int read = unzReadCurrentFile( z, buffer, len );
 	fileSystem->AddToReadCount( read );
+#if defined( __wasi__ )
+	static unsigned int sinceSaid = 0;
+	sinceSaid += Max( read, 0 );
+	if ( sinceSaid >= 1 << 20 ) {
+		sinceSaid = 0;
+		VH_StillLoading();
+	}
+#endif
 	return read;
 }
 

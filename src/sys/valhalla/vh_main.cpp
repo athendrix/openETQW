@@ -287,8 +287,15 @@ void JoinSession( void ) {
 }
 #endif
 
+idCmdArgs load;				// the command that loads a map
+enum { LOAD_NONE, LOAD_COMING, LOAD_NOW } loadState = LOAD_NONE;
+
 void RunFrame( void ) {
 	Guarded( []() {
+		if ( loadState == LOAD_COMING ) {
+			loadState = LOAD_NOW;
+			cmdSystem->BufferCommandArgs( CMD_EXEC_APPEND, load );
+		}
 #if !defined( ID_DEDICATED )
 		UsePlayerName();
 		UseCameraSettings();
@@ -301,6 +308,20 @@ void RunFrame( void ) {
 }
 
 } // namespace
+
+bool VH_LoadNextFrame( const idCmdArgs& args ) {
+	if ( vh_phase != VH_PHASE_RENDER || loadState == LOAD_NOW ) {
+		loadState = LOAD_NONE;
+		return false;		// nobody sees a picture during start-up or on a server
+	}
+	load = args;
+	loadState = LOAD_COMING;
+	return true;
+}
+
+bool VH_LoadComing( void ) {
+	return loadState == LOAD_COMING;
+}
 
 /*
 ===============================================================================

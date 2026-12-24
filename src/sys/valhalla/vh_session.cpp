@@ -7,6 +7,10 @@
 #include "vh_packets.h"
 #include "vh_session.h"
 
+void VH_StillLoading( void ) {
+	vh_loading( 0 );
+}
+
 #if defined( VH_SESSION_SERVER )
 
 namespace {

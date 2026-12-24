@@ -12,6 +12,9 @@
 #include "../renderer/DeviceContext.h"
 #include "../renderer/SurfaceTypeMap.h"
 #include "../sys/sys_local.h"
+#if defined( __wasi__ )
+#include "../sys/valhalla/vh_public.h"
+#endif
 
 extern int time_gameFrame;
 extern volatile int com_ticNumber;
@@ -284,6 +287,12 @@ void idSessionLocal::Draw() {
 			deviceContext->BeginEmitFullScreen();
 			fullScreenEmitStarted = true;
 			game->DrawPureWaitScreen();
+#if defined( __wasi__ )
+		} else if ( VH_LoadComing() ) {
+			deviceContext->BeginEmitFullScreen();
+			fullScreenEmitStarted = true;
+			Com_DrawLoadingSplash( "Loading the map. This can take a few minutes." );
+#endif
 		} else if ( insideExecuteMapChange || waitingForSnapshot ) {
 			deviceContext->BeginEmitFullScreen();
 			fullScreenEmitStarted = true;

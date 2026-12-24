@@ -14,6 +14,7 @@
 #include "vh_public.h"
 
 static idCVar vh_renderTest( "vh_renderTest", "0", CVAR_BOOL | CVAR_RENDERER | CVAR_INIT, "draw a test scene when the game can't start" );
+idCVar vh_loadTest( "vh_loadTest", "0", CVAR_SYSTEM | CVAR_INTEGER, "open a file this many times in one frame of the render test, as a long map load does" );
 
 namespace {
 
@@ -109,6 +110,15 @@ bool VH_RenderTestWanted( void ) {
 }
 
 void VH_RenderTestFrame( void ) {
+	if ( frames == 2 && vh_loadTest.GetInteger() > 0 ) {
+		int opened = 0;
+		for ( int i = 0; i < vh_loadTest.GetInteger(); i++ ) {
+			idFile* file = fileSystem->OpenFileRead( "maps/vhtest.procb" );
+			opened += file != NULL ? 1 : 0;
+			fileSystem->CloseFile( file );
+		}
+		common->Printf( "load test: opened %d times\n", opened );
+	}
 	if ( world == NULL ) {
 		Setup();
 	}

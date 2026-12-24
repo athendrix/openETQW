@@ -43,6 +43,9 @@
 #include "../navigation/Navigation.h"
 #include "../sdnet/SDNet.h"
 #include "../sys/sys_render.h"
+#if defined( __wasi__ )
+#include "../sys/valhalla/vh_public.h"
+#endif
 #include "../sys/sdl/VideoModeAvailability.h"
 #include "../tools/compilers/compiler_public.h"
 #ifdef ETQW_WITH_RADIANT
@@ -951,6 +954,9 @@ idSoundWorld* idCommonLocal::GetMenuSoundWorld() {
 }
 
 void idCommonLocal::PacifierUpdate() {
+#if defined( __wasi__ )
+	VH_StillLoading();
+#endif
 	if ( session != NULL ) {
 		session->PacifierUpdate();
 	}
@@ -960,6 +966,32 @@ void idCommonLocal::UpdateLevelLoadScreen( const wchar_t* status ) {
 	if ( game != NULL ) {
 		game->UpdateLevelLoadScreen( status );
 	}
+}
+
+// the splash screen with a line of text, inside a full-screen emit
+void Com_DrawLoadingSplash( const char* msg ) {
+	const float aspectCorrection = Max( deviceContext->GetAspectRatioCorrection(), 0.001f );
+	const float screenWidth = SCREEN_WIDTH / aspectCorrection;
+	const float splashWidth = 853.33331298828125f;
+
+	deviceContext->SetColor( colorBlack );
+	deviceContext->DrawRect(
+		0.0f, 0.0f, screenWidth, SCREEN_HEIGHT,
+		0.0f, 0.0f, 1.0f, 1.0f,
+		declHolder.FindMaterial( "_black", true )
+	);
+
+	deviceContext->SetColor( colorWhite );
+	deviceContext->DrawRect(
+		( screenWidth - splashWidth ) * 0.5f, 0.0f, splashWidth, SCREEN_HEIGHT,
+		0.0f, 0.0f, 1.0f, 1.0f,
+		declHolder.FindMaterial( "splashScreen", true )
+	);
+
+	const int textX = static_cast< int >( ( screenWidth - strlen( msg ) * SMALLCHAR_WIDTH ) * 0.5f );
+	const idMaterial* bigChars = declHolder.FindMaterial( "textures/bigchars", true );
+	renderSystem->DrawSmallStringExt( textX + 1, 385, msg, colorBlack, true, bigChars );
+	renderSystem->DrawSmallStringExt( textX, 384, msg, idVec4( 1.0f, 0.5f, 0.0f, 0.85f ), true, bigChars );
 }
 
 void idCommonLocal::PrintLoadingMessage( const char* msg ) {
@@ -986,28 +1018,7 @@ void idCommonLocal::PrintLoadingMessage( const char* msg ) {
 	renderSystem->BeginFrame( parms.width, parms.height );
 	deviceContext->BeginEmitFullScreen();
 
-	const float aspectCorrection = Max( deviceContext->GetAspectRatioCorrection(), 0.001f );
-	const float screenWidth = SCREEN_WIDTH / aspectCorrection;
-	const float splashWidth = 853.33331298828125f;
-
-	deviceContext->SetColor( colorBlack );
-	deviceContext->DrawRect(
-		0.0f, 0.0f, screenWidth, SCREEN_HEIGHT,
-		0.0f, 0.0f, 1.0f, 1.0f,
-		declHolder.FindMaterial( "_black", true )
-	);
-
-	deviceContext->SetColor( colorWhite );
-	deviceContext->DrawRect(
-		( screenWidth - splashWidth ) * 0.5f, 0.0f, splashWidth, SCREEN_HEIGHT,
-		0.0f, 0.0f, 1.0f, 1.0f,
-		declHolder.FindMaterial( "splashScreen", true )
-	);
-
-	const int textX = static_cast< int >( ( screenWidth - strlen( msg ) * SMALLCHAR_WIDTH ) * 0.5f );
-	const idMaterial* bigChars = declHolder.FindMaterial( "textures/bigchars", true );
-	renderSystem->DrawSmallStringExt( textX + 1, 385, msg, colorBlack, true, bigChars );
-	renderSystem->DrawSmallStringExt( textX, 384, msg, idVec4( 1.0f, 0.5f, 0.0f, 0.85f ), true, bigChars );
+	Com_DrawLoadingSplash( msg );
 
 	deviceContext->End();
 	renderSystem->EndFrame( true );

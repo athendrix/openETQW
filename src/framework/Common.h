@@ -114,6 +114,7 @@ extern bool			com_editorActive;		// true if an editor has focus
 // transition wipes. This never runs game code and must not be called by a
 // worker thread.
 void				Com_UpdateGameTime();
+void				Com_DrawLoadingSplash( const char* msg );
 
 // Returns the amount of the current 30 Hz command interval that remains.  The
 // session uses this to drive ETQW's unlocked-view interpolation on render-only

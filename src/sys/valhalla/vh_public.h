@@ -55,6 +55,14 @@ void	VH_RenderTestFrame( void );
 // vh_net.cpp: where a client finds its session's server
 netadr_t VH_ServerAddress( void );
 
+// vh_session.cpp: Valhalla stops a call that takes over 10 seconds, unless it says every so often
+// that it is loading; said here for each file opened, each megabyte read and each pipeline made
+void	VH_StillLoading( void );
+// vh_main.cpp: a map load holds the picture still, so the frame before it draws a loading
+// screen. True: the command was put off to the next frame
+bool	VH_LoadNextFrame( const idCmdArgs& args );
+bool	VH_LoadComing( void );
+
 // vh_sound.cpp: mixes as much sound as the host will take
 void	VH_SoundFrame( void );
 
