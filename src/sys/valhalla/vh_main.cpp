@@ -576,13 +576,10 @@ void Sys_Sleep( int msec ) {
 }
 
 time_t Sys_RealTime( sysTime_t* sysTime ) {
-	vh_wallclock_t wall;
-	vh_wallclock( &wall );
-	const time_t now = static_cast< time_t >( wall.unix_ms / 1000 );
+	const time_t now = time( NULL );	// Valhalla's recorded clock, always UTC
 	if ( sysTime != NULL ) {
-		const time_t shown = now + ( ( wall.flags & VH_CLOCK_OFFSET ) != 0 ? wall.utc_offset_min * 60 : 0 );
 		struct tm t;
-		gmtime_r( &shown, &t );
+		gmtime_r( &now, &t );
 		sysTime->tm_sec = t.tm_sec;
 		sysTime->tm_min = t.tm_min;
 		sysTime->tm_hour = t.tm_hour;

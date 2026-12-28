@@ -54,7 +54,7 @@ void SendEvents( void ) {
 			if ( size == 0 ) {
 				break;
 			}
-			if ( vh_event_try_send( i, message, size ) != 0 ) {
+			if ( vh_event_send( i, message, size ) != 0 ) {
 				seat.sender.Repeat();
 				break;
 			}

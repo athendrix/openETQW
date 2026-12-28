@@ -77,7 +77,7 @@ void VH_SoundFrame( void ) {
 	}
 	soundSystem->AsyncUpdate( Sys_Milliseconds() );
 	if ( !pending.empty() ) {
-		const int32_t frames = vh_audio_stream( pending.data(), pending.size() / MIX_CHANNELS );
+		const int32_t frames = vh_audio_stream( 0, pending.data(), pending.size() / MIX_CHANNELS );
 		if ( frames > 0 ) {
 			pending.erase( pending.begin(), pending.begin() + frames * MIX_CHANNELS );
 		}
