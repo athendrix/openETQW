@@ -761,6 +761,16 @@ void idAsyncServer::DropClient( int clientNum, const char* reason ) {
 	clients[ clientNum ].lastPacketTime = realTime;
 }
 
+void idAsyncServer::DropAbsentClients( bool ( *present )( const netadr_t& address ) ) {
+	for ( int i = 0; active && i < MAX_ASYNC_CLIENTS; ++i ) {
+		// a bot's slot keeps the address of the person who had it
+		if ( i != localClientNum && !clients[ i ].isBot && clients[ i ].clientState >= SCS_CONNECTED &&
+			!present( clients[ i ].channel.GetRemoteAddress() ) ) {
+			DropClient( i, "left the match" );
+		}
+	}
+}
+
 void idAsyncServer::PacifierUpdate() {
 	if ( active ) {
 		ProcessConnectionLessMessages();
@@ -2155,6 +2165,17 @@ bool idAsyncServer::ProcessMessage( const netadr_t from, idBitMsg& msg ) {
 		}
 	}
 	if ( clientNum < 0 ) {
+#if defined( __wasi__ )
+		// a player who was away and has a new address now, or was dropped: told so, the client
+		// joins again. Only for a Valhalla session, whose addresses can't be made up
+		byte buffer[ 64 ];
+		idBitMsg outMsg;
+		outMsg.InitWrite( buffer, sizeof( buffer ) );
+		outMsg.BeginWriting();
+		outMsg.WriteShort( CONNECTIONLESS_MESSAGE_ID );
+		outMsg.WriteString( "disconnect" );
+		serverPort.SendPacket( from, outMsg.GetData(), outMsg.GetSize() );
+#endif
 		return false;
 	}
 	serverClient_t& client = clients[ clientNum ];

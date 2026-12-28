@@ -1,9 +1,9 @@
 # openETQW in two halves: the server runs the match on the host's device, each player's
-# client draws it. Not playable yet (valhalla/README.md); test_session.sh runs it.
+# client draws it (valhalla/README.md). Bind your own copy of the game to it.
 [rom]
 id = "org.openetqw.session"
-name = "openETQW (session)"
-version = "0.1.0"
+name = "openETQW match"
+version = "0.1.1"
 license = "GPL-3.0-or-later"
 abi = "0.1"
 description = "Enemy Territory: QUAKE Wars engine. Needs the retail game's files."
@@ -28,7 +28,7 @@ max_size = [3840, 2160]
 [features]
 rollback = false
 savestates = false
-max_players = 32
+max_players = 24		# VH_SESSION_SEATS in src/sys/valhalla/vh_session.h
 
 [input]
 rumble = true
@@ -45,6 +45,7 @@ max_mb = 1024
 server = "server.wasm"
 client = "client.wasm"
 placement = "host"
+server_reads = "rom"		# only the host runs it, and it loads the maps
 command_max = 1024
 view_max = 16
 
@@ -110,3 +111,10 @@ values = { fill = 16, time_limit = 30 }
 [[session.presets]]
 name = "People only"
 values = { fill = 0 }
+
+[engine]
+binder = 1
+id_prefix = "openetqw-match"
+mount = "assets"
+fold_case = "lower"
+require = ["base/*.pk4"]

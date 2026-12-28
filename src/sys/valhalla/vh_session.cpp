@@ -98,6 +98,11 @@ void VH_SessionSend( const vhPeer_t& peer, const void* data, int size ) {
 	}
 }
 
+bool VH_SessionPresent( const vhPeer_t& peer ) {
+	return peer.seat >= 0 && peer.seat < VH_SESSION_SEATS && seats[ peer.seat ].active &&
+		( seats[ peer.seat ].generation & 0xff ) == peer.generation;
+}
+
 int VH_SessionSeat( void ) {
 	return -1;
 }
@@ -127,6 +132,10 @@ extern "C" VH_EXPORT( valhalla_server_tick ) void valhalla_server_tick( void ) {
 }
 
 #else
+
+bool VH_SessionPresent( const vhPeer_t& ) {
+	return true;
+}
 
 bool VH_SessionMatch( vhMatch_t& ) {
 	return false;

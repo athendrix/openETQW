@@ -192,6 +192,8 @@ public:
 
 	void				MasterHeartbeat( bool force = false );
 	void				DropClient( int clientNum, const char *reason );
+	// drop the players whose address is not present any more (a Valhalla session knows who left)
+	void				DropAbsentClients( bool ( *present )( const netadr_t& address ) );
 
 	void				PacifierUpdate( void );
 

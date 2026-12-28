@@ -18,7 +18,7 @@ It holds that module's entry points and carries the engine's packets (vh_net.cpp
 two. It includes no engine header, so the engine's objects are the same in every module.
 */
 
-#define VH_SESSION_SEATS	32
+#define VH_SESSION_SEATS	24		// features.max_players in valhalla/rom-session/manifest.toml, and si_maxPlayers
 
 // a packet's other end: for the server a player's seat, how many players sat there before
 // (so a newcomer has another address), and the port on that player's side
@@ -37,6 +37,9 @@ vhSession_t	VH_Session( void );
 // the next packet, whichever peer it is from; a client names the port it reads
 bool		VH_SessionReceive( vhPeer_t& peer, void* data, int& size, int maxSize );
 void		VH_SessionSend( const vhPeer_t& peer, const void* data, int size );
+
+// a server asks: is the player who had this address still there?
+bool		VH_SessionPresent( const vhPeer_t& peer );
 
 // the seat this module's player sits in
 int			VH_SessionSeat( void );

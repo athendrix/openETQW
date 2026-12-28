@@ -59,6 +59,11 @@ void SetHostTime( hostClock_t& clock, uint64_t hostNs ) {
 		clock.started = true;
 		clock.base = hostNs - clockNs;
 	}
+	// a map load can hold one call for minutes: to the engine that is a short frame, not a
+	// server or a player that has been silent for as long
+	if ( hostNs - clock.base > clockNs + 1000000000ull ) {
+		clock.base = hostNs - clockNs - 33000000ull;
+	}
 	const uint64_t now = hostNs - clock.base;
 	if ( now > clockNs ) {
 		clockNs = now;
@@ -146,13 +151,27 @@ void AddWords( const char* text ) {
 
 void BuildCommandLine( void ) {
 	AddWords( "+set fs_basepath " VH_ROOT_DATA " +set fs_cdpath " VH_ROOT_ENGINE " +set fs_savepath " VH_ROOT_SAVE );
-	FILE* f = fopen( VH_Session() == VH_SESSION_IS_SERVER ? VH_ROOT_SERVER "/valhalla.txt" : VH_ROOT_DATA "/valhalla.txt", "rb" );
+	FILE* f = fopen( VH_ROOT_DATA "/valhalla.txt", "rb" );
 	if ( f != NULL ) {
 		char text[ 4096 ];
 		const size_t length = fread( text, 1, sizeof( text ) - 1, f );
 		text[ length ] = '\0';
 		fclose( f );
 		AddWords( text );
+	}
+	if ( VH_Session() != VH_SESSION_NONE ) {
+		// the lobby picks the map; one for the ROM of one module would start a second match here
+		for ( size_t i = 0; i < arguments.size(); ) {
+			if ( idStr::Icmp( arguments[ i ].c_str(), "+spawnServer" ) != 0 ) {
+				i++;
+				continue;
+			}
+			do {
+				arguments.erase( arguments.begin() + i );
+			} while ( i < arguments.size() && arguments[ i ][ 0 ] != '+' );
+		}
+		// the other half may load for as long as Valhalla lets it, and says nothing meanwhile
+		AddWords( "+set net_serverClientTimeout 360 +set net_clientServerTimeout 360" );
 	}
 	if ( VH_SessionMatch( match ) ) {
 		for ( const auto& cvar : VH_MatchCvars( match ) ) {
@@ -302,6 +321,9 @@ void RunFrame( void ) {
 		JoinSession();
 #else
 		FollowMatchSettings();
+		if ( VH_Session() == VH_SESSION_IS_SERVER ) {
+			idAsyncNetwork::server.DropAbsentClients( VH_ClientPresent );
+		}
 #endif
 		common->Frame();
 	} );
@@ -317,6 +339,10 @@ bool VH_LoadNextFrame( const idCmdArgs& args ) {
 	load = args;
 	loadState = LOAD_COMING;
 	return true;
+}
+
+bool VH_JoiningMatch( void ) {
+	return VH_Session() == VH_SESSION_IS_CLIENT && session != NULL && !session->MapSpawned();
 }
 
 bool VH_LoadComing( void ) {
@@ -445,7 +471,9 @@ void VH_Update( void ) {
 	RunFrame();
 	LeaveIfAsked();
 #else
-	VH_SampleInput();
+	if ( !VH_JoiningMatch() ) {	// the main menu is behind the picture then: nobody should press its buttons
+		VH_SampleInput();
+	}
 #endif
 }
 

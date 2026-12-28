@@ -67,6 +67,10 @@ netadr_t VH_ServerAddress( void ) {
 	return address;
 }
 
+bool VH_ClientPresent( const netadr_t& address ) {
+	return address.type != NA_IP || VH_SessionPresent( { address.ip[ 3 ], address.ip[ 2 ], address.port } );
+}
+
 bool idPort::GetPacket( netadr_t& from, void* data, int& size, int maxSize ) {
 	size = 0;
 	vhPeer_t peer = { 0, 0, bound_to.port };

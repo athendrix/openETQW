@@ -15,8 +15,8 @@ file**: it contains the retail game.
 | Start-up and main menu with the retail game | reported working |
 | Menu text, the player's name from Valhalla | checked by `test_render.sh`, not yet seen with the retail game |
 | A map, terrain, effects, sound | built, **not yet run with the retail game** |
-| Map loading | from the menu it can take more than the 10 seconds Valhalla gives a frame, and is stopped; at start-up it has 60 |
-| Server and client halves, for Valhalla's lobbies | packets between them checked by `test_session.sh`; **no match yet**, see below |
+| Map loading | tells Valhalla that it is loading, so it has minutes, not 10 seconds; checked with a long test frame, not yet with the retail game |
+| Server and client halves, for Valhalla's lobbies | packets, settings and names checked by `test_session.sh`; the server reads the bound game; **no match with the retail game yet** |
 | Vibration, gyro, camera settings, on-screen keyboard | built, **not yet tried with a gamepad** |
 | Ray tracing, intro movies in Bink, Discord | left out |
 
@@ -98,15 +98,26 @@ and shows the match's settings, alone or with others, and the server browser is 
 - The server half is the dedicated server's code; the engine's packets reach it through
   Valhalla (`vh_session.cpp`, `vh_packets.h`), so the game's own network code is unchanged.
 - The server starts the engine and the game module, up to the first retail file it needs.
-- **What is missing:** a Valhalla server can read only its ROM's `server/` folder, not the
-  bound game, so it can't load a map.
+- The server reads the bound game (`server_reads = "rom"`) and loads the map as it starts. A
+  `+spawnServer` in `valhalla.txt` is ignored: the lobby picks the map.
+- Loading holds a half still for up to minutes, so both wait 360 seconds for each other; who
+  left is known from Valhalla at once (`DropAbsentClients`).
+- **Still open:** when the server loads the next map, or a player on another device takes long
+  to load, Valhalla itself may lose the connection.
 - The lobby's settings (map, mode, time limit, team damage, bots, their difficulty) are in
   `rom-session/manifest.toml` and `vh_match.h`; `test_session.sh` checks that they reach the
   server. A match starts as soon as someone has joined. Campaigns are not among the modes yet.
-- The client joins the server by itself, and again if it is dropped (`JoinSession`). This is
-  built but can't run before the server loads a map.
+- The client joins the server by itself, and again if it is dropped (`JoinSession`). Until
+  there is a map it shows the splash screen instead of the main menu.
 
-`openetqw_client`, the single module that `pack.sh` packs, stays the playable build until then.
+Pack it with `--session`, then bind the game to it as above, under another name:
+
+```bash
+valhalla/pack.sh --session openetqw-match.hall
+```
+
+`openetqw_client`, the single module that `pack.sh` packs without `--session`, stays the main
+build until matches are known to work.
 
 ## Gamepad and player settings
 

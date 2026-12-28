@@ -292,6 +292,10 @@ void idSessionLocal::Draw() {
 			deviceContext->BeginEmitFullScreen();
 			fullScreenEmitStarted = true;
 			Com_DrawLoadingSplash( "Loading the map. This can take a few minutes." );
+		} else if ( VH_JoiningMatch() && !insideExecuteMapChange ) {
+			deviceContext->BeginEmitFullScreen();
+			fullScreenEmitStarted = true;
+			Com_DrawLoadingSplash( "Joining the match. Loading the map can take a few minutes." );
 #endif
 		} else if ( insideExecuteMapChange || waitingForSnapshot ) {
 			deviceContext->BeginEmitFullScreen();

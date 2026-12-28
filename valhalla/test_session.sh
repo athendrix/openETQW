@@ -19,10 +19,12 @@ here="$(cd "$(dirname "$0")" && pwd)"
 work="$BUILD_DIR/session-test"
 
 rm -rf "$work"
-mkdir -p "$work/rom/assets" "$work/rom/server" "$work/saves"
-cp "$here/rom-session/manifest.toml" "$work/rom/"
+mkdir -p "$work/rom/assets" "$work/saves"
+# without [engine] it is an ordinary ROM, which can hold its own data
+sed '/^\[engine\]/,$d' "$here/rom-session/manifest.toml" > "$work/rom/manifest.toml"
 cp "$here/../LICENSE" "$work/GPL-3.0-or-later.txt"
-echo "sessionTest" | tee "$work/rom/assets/valhalla.txt" > "$work/rom/server/valhalla.txt"
+# both halves read this one: the server too sees the whole ROM
+echo "sessionTest +spawnServer valley" > "$work/rom/assets/valhalla.txt"
 "$VALHALLA_CLI" pack "$work/rom" --server "$BUILD_DIR/openetqw_session_server.wasm" \
 	--client "$BUILD_DIR/openetqw_session_client.wasm" --license-file "$work/GPL-3.0-or-later.txt" \
 	--source "$here" -o "$work/session-test.hall" > "$work/pack.log" 2>&1 || { cat "$work/pack.log" >&2; exit 1; }
