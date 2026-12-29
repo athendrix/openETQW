@@ -3,19 +3,21 @@
 #
 # Runs both halves of openETQW in a Valhalla session and sends packets of many sizes from
 # each player to the server and back, through the engine's own network class; also checks that
-# the lobby's settings reach the server and each player's name their client. Needs no game
-# data, but a GPU or a software Vulkan driver.
+# the lobby's settings reach the server and each player's name their client. Then one process
+# hosts and another joins it over UDP on this machine: the joiner's packets must arrive too, and
+# the host's rank. Needs no game data, but a GPU or a software Vulkan driver.
 # Needs a build: valhalla/build.sh openetqw_session_server openetqw_session_client
 #
 #   VALHALLA_CLI=path/to/valhalla valhalla/test_session.sh
 #
-# PLAYERS (default 2) share the screen, each with a client of their own.
+# PLAYERS (default 2) share the screen, each with a client of their own. PORT (default 47911) is the host's.
 
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 : "${VALHALLA_CLI:=valhalla}"
 : "${BUILD_DIR:=$(dirname "$here")/builddir-valhalla}"
 : "${PLAYERS:=2}"
+: "${PORT:=47911}"
 work="$BUILD_DIR/session-test"
 
 rm -rf "$work"
@@ -39,5 +41,19 @@ grep "match:" "$work/run.log" || true
 grep -qF "$match" "$work/run.log" || { echo "test_session: the lobby's settings did not reach the server" >&2; exit 1; }
 names="$(grep -o "session test: seat [0-9]* is ..*" "$work/run.log" | sort -u | wc -l)"
 [ "$names" = "$PLAYERS" ] || { echo "test_session: $names of $PLAYERS players know their name" >&2; exit 1; }
-grep -q "session test: seat 0 has rank 4" "$work/run.log" || { echo "test_session: the host's rank did not reach the server" >&2; exit 1; }
+
+"$VALHALLA_CLI" play "$work/session-test.hall" --port "$PORT" --no-nearby --key "$work/host.key" --client-log \
+	--frames 1200 > "$work/host.log" 2>&1 &
+host=$!
+trap 'kill "$host" 2>/dev/null || true' EXIT
+for _ in $(seq 100); do grep -q "listening on UDP" "$work/host.log" && break; sleep 0.1; done
+"$VALHALLA_CLI" play "$work/session-test.hall" --join "127.0.0.1:$PORT" --no-host --no-nearby --key "$work/join.key" \
+	--client-log --frames 420 > "$work/join.log" 2>&1 || { cat "$work/join.log" >&2; exit 1; }
+wait "$host" || { cat "$work/host.log" >&2; exit 1; }
+grep "session test:" "$work/host.log" "$work/join.log" | sed "s|^$work/||" || true
+for log in host join; do
+	grep -q "session test: 28 of 28 packets returned, 0 wrong" "$work/$log.log" || { echo "test_session: the $log process did not get every packet back, see $work/$log.log" >&2; exit 1; }
+done
+grep -q "session test: seat 0 has rank 4" "$work/host.log" || { echo "test_session: the host is not its owner" >&2; exit 1; }
+grep -q "session test: seat 1 has rank 0" "$work/host.log" || { echo "test_session: the joiner's rank is not 0" >&2; exit 1; }
 echo "test_session: ok"

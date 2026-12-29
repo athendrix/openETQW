@@ -49,6 +49,12 @@ void SendEvents( void ) {
 	for ( int i = 0; i < VH_SESSION_SEATS; i++ ) {
 		seat_t& seat = seats[ i ];
 		uint8_t message[ VH_MESSAGE_SIZE ];
+		if ( seat.active ) {
+			// Everything travels in events, but Valhalla sends a joining player's commands
+			// empty until a first view has reached them: this one only says "go ahead".
+			const uint8_t ready = 1;
+			vh_view_publish( i, &ready, sizeof( ready ) );
+		}
 		for ( int sent = 0; seat.active && sent < 32; sent++ ) {	// each seat's share of a tick
 			const size_t size = seat.sender.Message( message );
 			if ( size == 0 ) {
@@ -224,9 +230,11 @@ extern "C" VH_EXPORT( valhalla_update ) void valhalla_update( void ) {
 #endif
 	VH_Update();
 #if defined( VH_SESSION_CLIENT )
-	const size_t length = sender.Message( message );	// what the last frame sent
-	if ( length > 0 ) {
-		vh_command_send( message, length );
+	if ( vh_view_read( NULL, 0 ) >= 0 ) {	// before the first view a command would be lost (SendEvents)
+		const size_t length = sender.Message( message );	// what the last frame sent
+		if ( length > 0 ) {
+			vh_command_send( message, length );
+		}
 	}
 #endif
 }
