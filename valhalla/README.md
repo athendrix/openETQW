@@ -102,6 +102,11 @@ and shows the match's settings, alone or with others, and the server browser is 
   `+spawnServer` in `valhalla.txt` is ignored: the lobby picks the map.
 - Loading holds a half still for up to minutes, so both wait 360 seconds for each other; who
   left is known from Valhalla at once (`DropAbsentClients`).
+- **Who runs the match:** whoever Valhalla gives rank 2 or more (`player_rank`; the owner of the
+  hosting device has 4) may use the game's admin commands and menu for the match: change or restart the
+  map, start, shuffle, bots, time limit, team damage and balance. There are no admin passwords, kicks or bans
+  in a session, also not by vote or complaints: that is Valhalla's. On a relay nobody has a
+  rank, so there the map changes by vote or in the lobby.
 - **Still open:** when the server loads the next map, or a player on another device takes long
   to load, Valhalla itself may lose the connection.
 - The lobby's settings (map, mode, time limit, team damage, bots, their difficulty) are in

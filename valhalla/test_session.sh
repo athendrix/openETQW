@@ -39,4 +39,5 @@ grep "match:" "$work/run.log" || true
 grep -qF "$match" "$work/run.log" || { echo "test_session: the lobby's settings did not reach the server" >&2; exit 1; }
 names="$(grep -o "session test: seat [0-9]* is ..*" "$work/run.log" | sort -u | wc -l)"
 [ "$names" = "$PLAYERS" ] || { echo "test_session: $names of $PLAYERS players know their name" >&2; exit 1; }
+grep -q "session test: seat 0 has rank 4" "$work/run.log" || { echo "test_session: the host's rank did not reach the server" >&2; exit 1; }
 echo "test_session: ok"

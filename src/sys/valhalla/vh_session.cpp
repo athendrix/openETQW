@@ -103,6 +103,10 @@ bool VH_SessionPresent( const vhPeer_t& peer ) {
 		( seats[ peer.seat ].generation & 0xff ) == peer.generation;
 }
 
+int VH_SessionRank( int seat ) {
+	return seat >= 0 && seat < VH_SESSION_SEATS && seats[ seat ].active ? vh_player_rank( seat ) : 0;
+}
+
 int VH_SessionSeat( void ) {
 	return -1;
 }
@@ -135,6 +139,10 @@ extern "C" VH_EXPORT( valhalla_server_tick ) void valhalla_server_tick( void ) {
 
 bool VH_SessionPresent( const vhPeer_t& ) {
 	return true;
+}
+
+int VH_SessionRank( int ) {
+	return 0;
 }
 
 bool VH_SessionMatch( vhMatch_t& ) {

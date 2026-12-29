@@ -2289,6 +2289,11 @@ void idAsyncServer::WriteClientUserCmds( int clientNum, idBitMsg& msg ) {
 	}
 }
 
+bool idAsyncServer::IsRemotePlayer( int clientNum ) const {
+	return clientNum >= 0 && clientNum < MAX_ASYNC_CLIENTS && clientNum != localClientNum &&
+		clients[ clientNum ].clientState >= SCS_CONNECTED && !clients[ clientNum ].isBot;
+}
+
 netadr_t idAsyncServer::GetClientAddress( int clientNum ) const {
 	if ( clientNum >= 0 && clientNum < MAX_ASYNC_CLIENTS ) {
 		return clients[ clientNum ].channel.GetRemoteAddress();

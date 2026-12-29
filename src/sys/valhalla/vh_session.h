@@ -41,6 +41,9 @@ void		VH_SessionSend( const vhPeer_t& peer, const void* data, int size );
 // a server asks: is the player who had this address still there?
 bool		VH_SessionPresent( const vhPeer_t& peer );
 
+// a server asks: Valhalla's rank of the player in a seat, 0 for a player up to 4 for the owner
+int			VH_SessionRank( int seat );
+
 // the seat this module's player sits in
 int			VH_SessionSeat( void );
 // the host's settings for the match; false if this module is not a session's server

@@ -384,6 +384,11 @@ void SessionTestFrame( void ) {
 	if ( VH_Session() == VH_SESSION_IS_SERVER ) {
 		while ( testPort.GetPacket( from, data, size, sizeof( data ) ) ) {
 			testPort.SendPacket( from, data, size );
+			static bool told[ VH_SESSION_SEATS ];
+			if ( !told[ from.ip[ 3 ] % VH_SESSION_SEATS ] ) {
+				told[ from.ip[ 3 ] % VH_SESSION_SEATS ] = true;
+				Sys_Printf( "session test: seat %d has rank %d\n", from.ip[ 3 ], VH_SessionRank( from.ip[ 3 ] ) );
+			}
 		}
 		return;
 	}

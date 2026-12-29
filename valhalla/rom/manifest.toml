@@ -3,7 +3,7 @@
 [rom]
 id = "org.openetqw.engine"
 name = "openETQW"
-version = "0.1.2"
+version = "0.1.3"
 license = "GPL-3.0-or-later"
 abi = "0.1"
 description = "Enemy Territory: QUAKE Wars engine. Needs the retail game's files."

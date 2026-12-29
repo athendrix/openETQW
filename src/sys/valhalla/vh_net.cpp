@@ -14,6 +14,7 @@
 #include "../../sdnet/Dht.h"
 #include "vh_public.h"
 #include "vh_session.h"
+#include "../../framework/async/AsyncNetwork.h"
 
 idCVar net_ip( "net_ip", "localhost", CVAR_SYSTEM, "local IP address" );
 idCVar net_port( "net_port", "0", CVAR_SYSTEM | CVAR_INTEGER, "local IP port number" );
@@ -69,6 +70,19 @@ netadr_t VH_ServerAddress( void ) {
 
 bool VH_ClientPresent( const netadr_t& address ) {
 	return address.type != NA_IP || VH_SessionPresent( { address.ip[ 3 ], address.ip[ 2 ], address.port } );
+}
+
+// the game asks these (ValhallaSession.h there)
+extern "C" int VH_InSession( void ) {
+	return VH_Session() != VH_SESSION_NONE ? 1 : 0;
+}
+
+extern "C" int VH_PlayerRank( int clientNum ) {
+	if ( VH_Session() != VH_SESSION_IS_SERVER || !idAsyncNetwork::server.IsRemotePlayer( clientNum ) ) {
+		return 0;
+	}
+	const netadr_t address = idAsyncNetwork::server.GetClientAddress( clientNum );
+	return VH_ClientPresent( address ) ? VH_SessionRank( address.ip[ 3 ] ) : 0;
 }
 
 bool idPort::GetPacket( netadr_t& from, void* data, int& size, int maxSize ) {

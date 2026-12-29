@@ -182,6 +182,7 @@ public:
 	int					SetBotUserName( int clientNum, const char* playerName );
 	void				WriteClientUserCmds( int clientNum, idBitMsg& msg );
 	netadr_t			GetClientAddress( int clientNum ) const;
+	bool				IsRemotePlayer( int clientNum ) const;	// connected, a person, not the listen host
 
 	void				RunFrame( void );
 	void				ProcessConnectionLessMessages( void );

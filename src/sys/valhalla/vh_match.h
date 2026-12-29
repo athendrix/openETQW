@@ -62,6 +62,11 @@ inline vhCvars_t VH_MatchCvars( const vhMatch_t& match ) {
 	cvars.push_back( { "si_minPlayers", "1" } );
 	cvars.push_back( { "si_readyPercent", "0" } );
 	cvars.push_back( { "si_pure", "0" } );
+	// removing people is Valhalla's: a kicked player's client would only join again
+	cvars.push_back( { "g_complaintLimit", "0" } );
+	cvars.push_back( { "g_complaintGUIDLimit", "0" } );
+	cvars.push_back( { "g_maxPlayerWarnings", "0" } );
+	cvars.push_back( { "si_needPass", "0" } );
 	return cvars;
 }
 
