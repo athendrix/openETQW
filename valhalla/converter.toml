@@ -1,0 +1,17 @@
+# The rune that makes the game from the player's own files (convert.c). pack.sh --converter
+# fills in the @names@ and puts the engine beside this, in rom/.
+[rom]
+id = "org.openetqw.@kind@installer"
+name = "@title@ installer"
+version = "@version@"
+license = "GPL-3.0-or-later"
+abi = "0.1"
+description = "Makes @title@ from your own copy: pick the folder the game is installed in."
+
+[converter]
+entry = "convert.wasm"
+accepts = ["folder"]
+memory_mb = 16
+budget_s = 3600
+max_output_mb = 8192
+description = "Pick the folder Enemy Territory: QUAKE Wars is installed in, the one with the folder base."

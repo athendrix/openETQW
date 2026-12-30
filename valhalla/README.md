@@ -59,6 +59,16 @@ A map that loads too slowly from the menu can be loaded at start-up instead, wit
 valhalla bind openetqw.hall /path/to/etqw --name "Enemy Territory: QUAKE Wars" -o etqw.hall
 ```
 
+Or make a converter rune, which holds the engine and does this by itself: pick the game's folder
+(or an archive of it) in the launcher, or give it to `valhalla convert`. It looks for
+`pak000.pk4`, leaves out native programs, and gives the game the id the names here would, so saves
+stay. `--session` after `--converter` makes the one for matches (below).
+
+```sh
+valhalla/pack.sh --converter etqw-installer.rune
+valhalla convert etqw-installer.rune /path/to/etqw -o etqw.hall
+```
+
 ## Testing
 
 `test_render.sh` needs no retail data. It makes a small map and textures, draws them for a
