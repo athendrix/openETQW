@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "totalFiles": 5774,
+  "totalFiles": 5776,
   "counts": {
     "SDK": 1070,
     "Doom3_GPL": 309,
@@ -9,7 +9,7 @@
     "Reconstruction_original": 394
   },
   "postSplitCounts": {
-    "Reconstruction_original": 451,
+    "Reconstruction_original": 453,
     "ThirdParty": 41,
     "Retail_asset": 4,
     "Doom3_GPL": 2,
@@ -52849,9 +52849,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "51b85c2145443801bf1b62b41d54dcc2a3d258dfd27fb005d217d7dd83b91e50",
-      "canonicalSha256": "51b85c2145443801bf1b62b41d54dcc2a3d258dfd27fb005d217d7dd83b91e50",
-      "bytes": 7138,
+      "rawSha256": "28c20313b7b6ef96dad2a1eaa8506ec882b467ab9bd11e07caca81b6c827a0a5",
+      "canonicalSha256": "28c20313b7b6ef96dad2a1eaa8506ec882b467ab9bd11e07caca81b6c827a0a5",
+      "bytes": 7618,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
       "spdx": null
@@ -52893,6 +52893,30 @@
       "spdx": "GPL-3.0-or-later"
     },
     {
+      "path": "valhalla/convert.c",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "4874107486a4e934ae089718c508859468303c25b7801e55c1a89a236272825e",
+      "canonicalSha256": "4874107486a4e934ae089718c508859468303c25b7801e55c1a89a236272825e",
+      "bytes": 6000,
+      "addedAfterSplit": true,
+      "addedIn": "34a2678192185afd9a5b317b1309776808fb1948",
+      "spdx": "GPL-3.0-or-later"
+    },
+    {
+      "path": "valhalla/converter.toml",
+      "tier": "Reconstruction_original",
+      "license": "GPL-3.0-or-later",
+      "targetRepo": "openETQW",
+      "rawSha256": "954992c7323b5892c199f7c6bc20a39297e537c2350cd14ba0a252c09f146c5f",
+      "canonicalSha256": "954992c7323b5892c199f7c6bc20a39297e537c2350cd14ba0a252c09f146c5f",
+      "bytes": 597,
+      "addedAfterSplit": true,
+      "addedIn": "34a2678192185afd9a5b317b1309776808fb1948",
+      "spdx": null
+    },
+    {
       "path": "valhalla/isolate_game.py",
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
@@ -52909,9 +52933,9 @@
       "tier": "Reconstruction_original",
       "license": "GPL-3.0-or-later",
       "targetRepo": "openETQW",
-      "rawSha256": "8c7d2f568b2954398b33820aa15965ee71d892e9d0a11f5bd3ef8c8875bc2e0f",
-      "canonicalSha256": "8c7d2f568b2954398b33820aa15965ee71d892e9d0a11f5bd3ef8c8875bc2e0f",
-      "bytes": 1847,
+      "rawSha256": "db5bac2e4c329d85aa38e2b0240eadf7f2c9bf172c969543d48c11139a8b1f80",
+      "canonicalSha256": "db5bac2e4c329d85aa38e2b0240eadf7f2c9bf172c969543d48c11139a8b1f80",
+      "bytes": 3543,
       "addedAfterSplit": true,
       "addedIn": "9c5564de07857d3857f9e16cca30de0fcb339aa0",
       "spdx": "GPL-3.0-or-later"
